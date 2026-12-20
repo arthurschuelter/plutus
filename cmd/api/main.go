@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -35,6 +36,16 @@ type AssetsResponse struct {
 	Assets []portfolio.Asset `json:"assets"`
 }
 
+type UsersResponse struct {
+	Users []portfolio.User `json:"users"`
+}
+
+type userConfig struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Assets string `json:"assets"`
+}
+
 var API_URL = "https://api.hgbrasil.com/finance/stock_price?key=%s&symbol=%s"
 
 func main() {
@@ -42,7 +53,7 @@ func main() {
 		log.Println("no .env file found, using system environment")
 	}
 
-	assetsPath := flag.String("assets", "assets.json", "path to the portfolio assets file")
+	usersPath := flag.String("users", "users.json", "path to the users configuration file")
 	flag.Parse()
 
 	apiToken := os.Getenv("API_TOKEN")
@@ -50,9 +61,14 @@ func main() {
 		log.Fatal("API_TOKEN is not set")
 	}
 
-	personalAssets, err := LoadAssets(*assetsPath)
+	users, portfolios, err := LoadPortfolios(*usersPath)
 	if err != nil {
-		log.Fatal("Error loading assets: ", err)
+		log.Fatal("Error loading users: ", err)
+	}
+
+	var personalAssets []portfolio.Asset
+	for _, user := range users {
+		personalAssets = append(personalAssets, portfolios[user.ID]...)
 	}
 
 	symbols, err := GetSymbols(apiToken, personalAssets)
@@ -81,7 +97,7 @@ func main() {
 		PrintSymbol(Quote{Symbol: strings.ToUpper(curAsset.Symbol), RegularMarketPrice: price}, curAsset)
 	}
 
-	mux := newMux(symbols, personalAssets)
+	mux := newMux(symbols, users, portfolios)
 
 	s := http.Server{
 		Addr:         ":8080",
@@ -101,10 +117,15 @@ func main() {
 }
 
 // API Routes
-func newMux(symbols []cache.Symbol, assets []portfolio.Asset) *http.ServeMux {
+func newMux(symbols []cache.Symbol, users []userConfig, portfolios map[string][]portfolio.Asset) *http.ServeMux {
 	mux := http.NewServeMux()
+	defaultUser := ""
+	if len(users) > 0 {
+		defaultUser = users[0].ID
+	}
 	mux.HandleFunc("GET /symbols", HandleSymbols(symbols))
-	mux.HandleFunc("GET /assets", HandleAssets(assets))
+	mux.HandleFunc("GET /assets", HandleAssets(portfolios, defaultUser))
+	mux.HandleFunc("GET /users", HandleUsers(users))
 	return mux
 }
 
@@ -118,12 +139,35 @@ func HandleSymbols(symbols []cache.Symbol) http.HandlerFunc {
 	}
 }
 
-// HandleAssets serves the portfolio assets as JSON.
-func HandleAssets(assets []portfolio.Asset) http.HandlerFunc {
+// HandleAssets serves a user's portfolio assets as JSON.
+func HandleAssets(portfolios map[string][]portfolio.Asset, defaultUser string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		userID := r.URL.Query().Get("user")
+		if userID == "" {
+			userID = defaultUser
+		}
+		assets, ok := portfolios[userID]
+		if !ok {
+			http.Error(w, "unknown user", http.StatusNotFound)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(AssetsResponse{Assets: assets}); err != nil {
 			log.Printf("write assets response: %v", err)
+		}
+	}
+}
+
+// HandleUsers serves the configured portfolio users as JSON.
+func HandleUsers(users []userConfig) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		resp := UsersResponse{Users: make([]portfolio.User, 0, len(users))}
+		for _, user := range users {
+			resp.Users = append(resp.Users, portfolio.User{ID: user.ID, Name: user.Name})
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(resp); err != nil {
+			log.Printf("write users response: %v", err)
 		}
 	}
 }
@@ -187,5 +231,37 @@ func LoadAssets(path string) ([]portfolio.Asset, error) {
 	if err := json.Unmarshal(data, &assets); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
+	if assets == nil {
+		assets = []portfolio.Asset{}
+	}
 	return assets, nil
+}
+
+// LoadPortfolios loads the user list and each user's assets from JSON files.
+func LoadPortfolios(usersPath string) ([]userConfig, map[string][]portfolio.Asset, error) {
+	data, err := os.ReadFile(usersPath)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read %s: %w", usersPath, err)
+	}
+	var users []userConfig
+	if err := json.Unmarshal(data, &users); err != nil {
+		return nil, nil, fmt.Errorf("parse %s: %w", usersPath, err)
+	}
+
+	portfolios := make(map[string][]portfolio.Asset, len(users))
+	for _, user := range users {
+		if strings.TrimSpace(user.ID) == "" {
+			return nil, nil, fmt.Errorf("%s: user with empty id", usersPath)
+		}
+		assetsPath := user.Assets
+		if !filepath.IsAbs(assetsPath) {
+			assetsPath = filepath.Join(filepath.Dir(usersPath), assetsPath)
+		}
+		assets, err := LoadAssets(assetsPath)
+		if err != nil {
+			return nil, nil, fmt.Errorf("user %s: %w", user.ID, err)
+		}
+		portfolios[user.ID] = assets
+	}
+	return users, portfolios, nil
 }
