@@ -66,6 +66,10 @@ func main() {
 
 	for _, curAsset := range personalAssets {
 		curAsset.AverageCost = curAsset.TotalCost / float64(curAsset.Quantity)
+		if strings.TrimSpace(curAsset.Symbol) == "" {
+			fmt.Printf("SKIP %s\n", curAsset.Label)
+			continue
+		}
 		price, ok := prices[curAsset.Symbol]
 		if !ok {
 			price, ok = prices[strings.ToUpper(curAsset.Symbol)]
