@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/arthurschuelter/plutus/internal/i18n"
+	"github.com/arthurschuelter/plutus/internal/portfolio"
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
@@ -28,6 +29,8 @@ func mainMenuOptions(tr *i18n.Translator) []menuOption {
 	return []menuOption{
 		{tr.T(i18n.StocksName), opens(screenStocks)},
 		{tr.T(i18n.AllocationName), opens(screenAllocation)},
+		{tr.T(i18n.MainMenuProfile), opens(screenProfile)},
+		{tr.T(i18n.MainMenuUser), opens(screenUser)},
 		{tr.T(i18n.MainMenuQuit), func() tea.Cmd { return tea.Quit }},
 	}
 }
@@ -72,7 +75,7 @@ func (s *mainMenuScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 
 func (s *mainMenuScreen) View() string {
 	var b strings.Builder
-	b.WriteString(headerMainMenu(s.ctx.tr))
+	b.WriteString(headerMainMenu(s.ctx.tr, s.ctx.user, s.ctx.profile))
 	b.WriteString(s.list.View())
 	b.WriteString("\n")
 	return b.String()
@@ -125,11 +128,15 @@ func buildMainMenu(tr *i18n.Translator, width, height int) list.Model {
 	return menu
 }
 
-func headerMainMenu(tr *i18n.Translator) string {
+func headerMainMenu(tr *i18n.Translator, user portfolio.User, profile portfolio.Profile) string {
 	var h strings.Builder
 	h.WriteString(titleStyle.Render(appName))
 	h.WriteString("\n")
 	h.WriteString(subtitleStyle.Render(tr.T(i18n.MainMenuSubtitle)))
+	h.WriteString("\n")
+	h.WriteString(subtitleStyle.Render(tr.T(i18n.UserName) + ": " + user.Name))
+	h.WriteString("\n")
+	h.WriteString(subtitleStyle.Render(tr.T(i18n.ProfileName) + ": " + profileLabel(tr, profile)))
 	h.WriteString("\n\n")
 	return h.String()
 }

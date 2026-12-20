@@ -37,6 +37,17 @@ const (
 	AllocationSubtitle           Key = "allocation.subtitle"
 	AllocationTotal              Key = "allocation.total"
 	AllocationTarget             Key = "allocation.target"
+	UserSubtitle                 Key = "user.subtitle"
+	UserName                     Key = "user.name"
+	UsersLoading                 Key = "user.loading"
+	UsersEmpty                   Key = "user.empty"
+	ProfileSubtitle              Key = "profile.subtitle"
+	ProfileName                  Key = "profile.name"
+	MainMenuUser                 Key = "main_menu.user"
+	ProfileConservative          Key = "profile.conservative"
+	ProfileBalanced              Key = "profile.balanced"
+	ProfileAggressive            Key = "profile.aggressive"
+	MainMenuProfile              Key = "main_menu.profile"
 	AllocationDetailSubtitle     Key = "allocation.detail.subtitle"
 	AllocationColumnValue        Key = "allocation.column.value"
 	AllocationColumnShare        Key = "allocation.column.share"
@@ -75,6 +86,17 @@ var messages = map[Locale]map[Key]string{
 		AllocationSubtitle:           "Portfolio allocation by class",
 		AllocationTotal:              "Total",
 		AllocationTarget:             "Target",
+		UserSubtitle:                 "Choose a user",
+		UserName:                     "User",
+		UsersLoading:                 "Loading users...",
+		UsersEmpty:                   "No users found.",
+		ProfileSubtitle:              "Choose an investor profile",
+		ProfileName:                  "Profile",
+		MainMenuUser:                 "Switch user",
+		ProfileConservative:          "Conservative",
+		ProfileBalanced:              "Balanced",
+		ProfileAggressive:            "Aggressive",
+		MainMenuProfile:              "Switch profile",
 		AllocationDetailSubtitle:     "Assets in group",
 		AllocationColumnValue:        "Value",
 		AllocationColumnShare:        "Share",
@@ -111,6 +133,17 @@ var messages = map[Locale]map[Key]string{
 		AllocationSubtitle:           "Alocação do portfólio por classe",
 		AllocationTotal:              "Total",
 		AllocationTarget:             "Meta",
+		UserSubtitle:                 "Escolha um usuário",
+		UserName:                     "Usuário",
+		UsersLoading:                 "Carregando usuários...",
+		UsersEmpty:                   "Nenhum usuário encontrado.",
+		ProfileSubtitle:              "Escolha um perfil de investidor",
+		ProfileName:                  "Perfil",
+		MainMenuUser:                 "Trocar usuário",
+		ProfileConservative:          "Conservador",
+		ProfileBalanced:              "Moderado",
+		ProfileAggressive:            "Arrojado",
+		MainMenuProfile:              "Trocar perfil",
 		AllocationDetailSubtitle:     "Ativos do grupo",
 		AllocationColumnValue:        "Valor",
 		AllocationColumnShare:        "Participação",

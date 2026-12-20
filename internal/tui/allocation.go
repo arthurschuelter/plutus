@@ -6,6 +6,7 @@ import (
 
 	"github.com/arthurschuelter/plutus/cmd/api/cache"
 	"github.com/arthurschuelter/plutus/internal/i18n"
+	"github.com/arthurschuelter/plutus/internal/portfolio"
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/progress"
 	tea "github.com/charmbracelet/bubbletea"
@@ -19,29 +20,30 @@ const (
 	allocationGap         = "  "
 	allocationMinBar      = 5
 	allocationMaxBar      = 60
-	allocationTargetPct   = 20.0
 	allocationTargetColor = "39"
 	allocationEmptyColor  = "#4d4d4d"
 )
 
 type allocationGroup struct {
-	key     i18n.Key
-	classes []AssetClass
+	key       i18n.Key
+	targetKey portfolio.AllocationGroup
+	classes   []AssetClass
 }
 
 var allocationGroups = []allocationGroup{
-	{i18n.AllocationGroupStocks, []AssetClass{ClassStock}},
-	{i18n.AllocationGroupFIIs, []AssetClass{ClassFII}},
-	{i18n.AllocationGroupFixedIncome, []AssetClass{ClassFix, ClassCDB, ClassLCA, ClassLCI, ClassTreasure}},
-	{i18n.AllocationGroupInternational, []AssetClass{ClassGlobal}},
-	{i18n.AllocationGroupETFs, []AssetClass{ClassETF}},
+	{i18n.AllocationGroupStocks, portfolio.AllocationGroupStocks, []AssetClass{ClassStock}},
+	{i18n.AllocationGroupFIIs, portfolio.AllocationGroupFIIs, []AssetClass{ClassFII}},
+	{i18n.AllocationGroupFixedIncome, portfolio.AllocationGroupFixedIncome, []AssetClass{ClassFix, ClassCDB, ClassLCA, ClassLCI, ClassTreasure}},
+	{i18n.AllocationGroupInternational, portfolio.AllocationGroupInternational, []AssetClass{ClassGlobal}},
+	{i18n.AllocationGroupETFs, portfolio.AllocationGroupETFs, []AssetClass{ClassETF}},
 }
 
 type allocationRow struct {
-	group int
-	name  string
-	value float64
-	share float64
+	group  int
+	name   string
+	value  float64
+	share  float64
+	target float64
 }
 
 type allocationScreen struct {
@@ -65,7 +67,7 @@ func (s *allocationScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		return s, nil
 	}
 
-	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.tr)
+	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, s.ctx.tr)
 	if len(rows) > 0 {
 		s.cursor = clamp(s.cursor, 0, len(rows)-1)
 	}
@@ -97,7 +99,7 @@ func (s *allocationScreen) View() string {
 	var b strings.Builder
 	b.WriteString(headerAllocation(s.ctx.tr))
 
-	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.tr)
+	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, s.ctx.tr)
 	if s.ctx.loading {
 		b.WriteString(s.ctx.tr.T(i18n.StocksLoading))
 		b.WriteString("\n")
@@ -158,7 +160,7 @@ func portfolioAssetValue(asset Asset, quotes map[string]cache.Symbol) float64 {
 	return asset.TotalCost
 }
 
-func allocationRows(assets []Asset, symbols []cache.Symbol, tr *i18n.Translator) []allocationRow {
+func allocationRows(assets []Asset, symbols []cache.Symbol, profile portfolio.Profile, tr *i18n.Translator) []allocationRow {
 	quotes := make(map[string]cache.Symbol, len(symbols))
 	for _, symbol := range symbols {
 		quotes[strings.ToUpper(symbol.Name)] = symbol
@@ -179,6 +181,7 @@ func allocationRows(assets []Asset, symbols []cache.Symbol, tr *i18n.Translator)
 	for i, group := range allocationGroups {
 		row := newAllocationRow(tr.T(group.key), totals[i], total)
 		row.group = i
+		row.target = portfolio.ProfileTarget(profile, group.targetKey)
 		rows = append(rows, row)
 	}
 	if other := totals[len(allocationGroups)]; other != 0 {
@@ -278,18 +281,20 @@ func (s *allocationScreen) renderChart(rows []allocationRow) string {
 			value,
 		))
 
-		targetLabel := footerStyle.Width(allocationLabelWidth).MaxWidth(allocationLabelWidth).Inline(true).Render(
-			"  " + s.ctx.tr.T(i18n.AllocationTarget),
-		)
-		targetShare := footerStyle.Width(allocationShareWidth).Align(lipgloss.Right).Render(
-			fmt.Sprintf("%s%%", s.ctx.tr.FormatNumber(allocationTargetPct)),
-		)
-		lines = append(lines, lipgloss.JoinHorizontal(
-			lipgloss.Top,
-			targetLabel, allocationGap,
-			targetBar.ViewAs(allocationTargetPct/100), allocationGap,
-			targetShare,
-		))
+		if row.target > 0 {
+			targetLabel := footerStyle.Width(allocationLabelWidth).MaxWidth(allocationLabelWidth).Inline(true).Render(
+				"  " + s.ctx.tr.T(i18n.AllocationTarget),
+			)
+			targetShare := footerStyle.Width(allocationShareWidth).Align(lipgloss.Right).Render(
+				fmt.Sprintf("%s%%", s.ctx.tr.FormatNumber(row.target)),
+			)
+			lines = append(lines, lipgloss.JoinHorizontal(
+				lipgloss.Top,
+				targetLabel, allocationGap,
+				targetBar.ViewAs(row.target/100), allocationGap,
+				targetShare,
+			))
+		}
 		if i < len(rows)-1 {
 			lines = append(lines, "")
 		}

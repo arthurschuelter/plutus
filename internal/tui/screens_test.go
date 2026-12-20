@@ -14,6 +14,7 @@ import (
 type apiStub struct {
 	assets  int
 	symbols int
+	luiza   int
 }
 
 func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
@@ -21,9 +22,21 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 
 	stub := &apiStub{}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /users", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprint(w, `{"users":[
+			{"id":"arthur","name":"Arthur"},
+			{"id":"luiza","name":"Luiza"}
+		]}`)
+	})
 	mux.HandleFunc("GET /assets", func(w http.ResponseWriter, r *http.Request) {
 		stub.assets++
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("user") == "luiza" {
+			stub.luiza++
+			_, _ = fmt.Fprint(w, `{"assets":[]}`)
+			return
+		}
 		_, _ = fmt.Fprint(w, `{"assets":[
 			{"symbol":"PETR4","quantity":10,"totalCost":100,"averageCost":10,"class":"stock"},
 			{"symbol":"HGLG11","quantity":5,"totalCost":500,"averageCost":100,"class":"fii"}
@@ -79,14 +92,21 @@ func newTestModel(t *testing.T) (tea.Model, *apiStub) {
 	return model, stub
 }
 
-func TestLoadsAssetsFromAPI(t *testing.T) {
+func newMainMenuModel(t *testing.T) (tea.Model, *apiStub) {
+	t.Helper()
 	model, stub := newTestModel(t)
+	model = press(t, model, tea.WindowSizeMsg{Width: 120, Height: 40})
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // user -> menu
+	return model, stub
+}
+
+func TestLoadsAssetsFromAPI(t *testing.T) {
+	model, stub := newMainMenuModel(t)
 
 	if stub.assets != 1 || stub.symbols != 1 {
 		t.Fatalf("API hits: assets=%d symbols=%d, want 1 each", stub.assets, stub.symbols)
 	}
 
-	model = press(t, model, tea.WindowSizeMsg{Width: 120, Height: 40})
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
 
 	view := model.View()
@@ -101,8 +121,19 @@ func TestScreenNavigation(t *testing.T) {
 	model, _ := newTestModel(t)
 	model = press(t, model, tea.WindowSizeMsg{Width: 120, Height: 40})
 
+	if got := model.View(); !strings.Contains(got, "Choose a user") {
+		t.Fatalf("expected user screen:\n%s", got)
+	}
+	if got := model.View(); !strings.Contains(got, "Arthur") || !strings.Contains(got, "Luiza") {
+		t.Fatalf("expected users in selector:\n%s", got)
+	}
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // user -> menu
+
 	if got := model.View(); !strings.Contains(got, "Portfolio navigator") {
 		t.Fatalf("expected main menu:\n%s", got)
+	}
+	if got := model.View(); !strings.Contains(got, "Profile: Balanced") {
+		t.Fatalf("expected default balanced profile:\n%s", got)
 	}
 
 	// Main menu -> stocks -> menu.
@@ -144,7 +175,7 @@ func TestScreenNavigation(t *testing.T) {
 }
 
 func TestReloadRefetchesFromAPI(t *testing.T) {
-	model, stub := newTestModel(t)
+	model, stub := newMainMenuModel(t)
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
 
 	model = press(t, model, keyRune('r'))
@@ -159,6 +190,73 @@ func TestReloadRefetchesFromAPI(t *testing.T) {
 func TestQuit(t *testing.T) {
 	model, _ := newTestModel(t)
 	if _, cmd := model.Update(keyRune('q')); cmd == nil {
+		t.Fatal("q should quit from the user screen")
+	}
+
+	model, _ = newMainMenuModel(t)
+	if _, cmd := model.Update(keyRune('q')); cmd == nil {
 		t.Fatal("q should quit from the main menu")
+	}
+}
+
+func TestProfileSelectionAndSwitch(t *testing.T) {
+	model, _ := newMainMenuModel(t)
+
+	if got := model.View(); !strings.Contains(got, "Profile: Balanced") {
+		t.Fatalf("expected balanced profile by default:\n%s", got)
+	}
+
+	// Menu -> switch profile.
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	view := model.View()
+	for _, want := range []string{"Choose an investor profile", "Conservative", "Balanced", "Aggressive"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("profile screen missing %q:\n%s", want, view)
+		}
+	}
+
+	// Balanced is selected by default; move to Conservative.
+	model = press(t, model, keyRune('k'))
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if got := model.View(); !strings.Contains(got, "Profile: Conservative") {
+		t.Fatalf("expected conservative profile on menu:\n%s", got)
+	}
+}
+
+func TestUserSelectionAndSwitch(t *testing.T) {
+	model, stub := newMainMenuModel(t)
+
+	if got := model.View(); !strings.Contains(got, "User: Arthur") {
+		t.Fatalf("expected Arthur on menu:\n%s", got)
+	}
+
+	// Menu -> switch user (third menu row).
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if got := model.View(); !strings.Contains(got, "Choose a user") {
+		t.Fatalf("expected user screen from menu:\n%s", got)
+	}
+
+	// Arthur is selected by default; move to Luiza.
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if got := model.View(); !strings.Contains(got, "User: Luiza") {
+		t.Fatalf("expected Luiza on menu:\n%s", got)
+	}
+	if stub.assets != 2 || stub.luiza != 1 {
+		t.Fatalf("API hits: assets=%d luiza=%d, want 2 and 1", stub.assets, stub.luiza)
+	}
+
+	// Luiza has no assets: allocation screen should be empty.
+	// Menu cursor stayed on "Switch user" (row 3), so move up to Allocation.
+	model = press(t, model, keyRune('k'))
+	model = press(t, model, keyRune('k'))
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if got := model.View(); !strings.Contains(got, "No assets to display.") {
+		t.Fatalf("expected empty allocation for Luiza:\n%s", got)
 	}
 }

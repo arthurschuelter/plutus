@@ -6,6 +6,7 @@ import (
 
 	"github.com/arthurschuelter/plutus/cmd/api/cache"
 	"github.com/arthurschuelter/plutus/internal/i18n"
+	"github.com/arthurschuelter/plutus/internal/portfolio"
 )
 
 func TestAllocationRows(t *testing.T) {
@@ -21,7 +22,7 @@ func TestAllocationRows(t *testing.T) {
 		{Name: "PETR4", Price: 12}, // 120
 	}
 	tr := i18n.New(i18n.LocaleEN)
-	rows := allocationRows(assets, symbols, tr)
+	rows := allocationRows(assets, symbols, portfolio.ProfileBalanced, tr)
 
 	if len(rows) != 6 {
 		t.Fatalf("got %d rows, want 6", len(rows))
@@ -29,12 +30,16 @@ func TestAllocationRows(t *testing.T) {
 
 	wantValues := []float64{120, 500, 1100, 300, 200, 100}
 	wantNames := []string{"Stocks", "FIIs", "Fixed Income", "International", "ETFs", "Other"}
+	wantTargets := []float64{25, 15, 30, 10, 20, 0}
 	for i, row := range rows {
 		if row.name != wantNames[i] {
 			t.Errorf("row %d name = %q, want %q", i, row.name, wantNames[i])
 		}
 		if math.Abs(row.value-wantValues[i]) > 0.001 {
 			t.Errorf("row %d value = %.2f, want %.2f", i, row.value, wantValues[i])
+		}
+		if math.Abs(row.target-wantTargets[i]) > 0.001 {
+			t.Errorf("row %d target = %.2f, want %.2f", i, row.target, wantTargets[i])
 		}
 	}
 

@@ -129,9 +129,11 @@ func stockRows(ctx *appContext) []stockRow {
 
 	cdbAsset := Asset{Class: ClassFix, Label: ctx.tr.T(i18n.StocksFixedIncome), Quantity: 1, TotalCost: 0, AverageCost: 0}
 
-	rows := make([]stockRow, 0, len(ctx.assets)+len(ctx.symbols))
+	rows := make([]stockRow, 0, len(ctx.assets)+1)
+	hasFixedIncome := false
 	for _, asset := range ctx.assets {
-		if asset.Class == ClassFix {
+		if normalizeClass(asset.Class) == ClassFix {
+			hasFixedIncome = true
 			cdbAsset.TotalCost += asset.TotalCost
 			cdbAsset.AverageCost += asset.AverageCost * float64(asset.Quantity)
 			continue
@@ -140,7 +142,9 @@ func stockRows(ctx *appContext) []stockRow {
 		rows = append(rows, AssetToRow(asset, quotes))
 	}
 
-	rows = append(rows, AssetToRow(cdbAsset, quotes))
+	if hasFixedIncome {
+		rows = append(rows, AssetToRow(cdbAsset, quotes))
+	}
 	return rows
 }
 

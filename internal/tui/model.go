@@ -15,8 +15,12 @@ const appName = "Plutus"
 type appContext struct {
 	apiURL  string
 	tr      *i18n.Translator
+	users   []portfolio.User
+	user    portfolio.User
 	assets  []Asset
 	symbols []cache.Symbol
+	profile portfolio.Profile
+	startup bool
 	loading bool
 	err     error
 	pending int
@@ -64,6 +68,15 @@ type symbolsMsg struct {
 	err     error
 }
 
+type usersResponse struct {
+	Users []portfolio.User `json:"users"`
+}
+
+type usersMsg struct {
+	users []portfolio.User
+	err   error
+}
+
 // reloadMsg asks the root model to fetch the portfolio and quotes again.
 type reloadMsg struct{}
 
@@ -79,6 +92,8 @@ func New(apiURL string, tr *i18n.Translator) Model {
 	ctx := &appContext{
 		apiURL:  apiURL,
 		tr:      tr,
+		profile: portfolio.ProfileBalanced,
+		startup: true,
 		loading: true,
 		pending: 2,
 		width:   80,
@@ -88,8 +103,10 @@ func New(apiURL string, tr *i18n.Translator) Model {
 	m := Model{
 		ctx:    ctx,
 		help:   newHelp(),
-		screen: screenMainMenu,
+		screen: screenUser,
 		screens: map[screenID]screenModel{
+			screenUser:             newUserScreen(ctx),
+			screenProfile:          newProfileScreen(ctx),
 			screenMainMenu:         newMainMenuScreen(ctx),
 			screenStocks:           newStocksScreen(ctx),
 			screenAllocation:       newAllocationScreen(ctx),
@@ -110,7 +127,7 @@ func newHelp() help.Model {
 
 func (m Model) Init() tea.Cmd {
 	cmds := make([]tea.Cmd, 0, len(m.screens)+2)
-	cmds = append(cmds, fetchAssets(m.ctx.apiURL), fetchSymbols(m.ctx.apiURL))
+	cmds = append(cmds, fetchUsers(m.ctx.apiURL), fetchSymbols(m.ctx.apiURL))
 	for _, id := range screenOrder {
 		cmds = append(cmds, m.screens[id].Init())
 	}
@@ -136,6 +153,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.ctx.symbols = msg.symbols
 		}
 		return m, m.broadcast(msg)
+	case usersMsg:
+		m.finishFetch(msg.err)
+		if msg.err == nil {
+			m.ctx.users = msg.users
+		}
+		return m, m.broadcast(msg)
 	case reloadMsg:
 		return m, m.reload()
 	case navigateMsg:
@@ -159,12 +182,12 @@ func (m *Model) finishFetch(err error) {
 	}
 }
 
-// reload resets the loading state and fetches assets and quotes again.
+// reload resets the loading state and fetches the active user's assets and quotes again.
 func (m *Model) reload() tea.Cmd {
 	m.ctx.loading = true
 	m.ctx.err = nil
 	m.ctx.pending = 2
-	return tea.Batch(fetchAssets(m.ctx.apiURL), fetchSymbols(m.ctx.apiURL))
+	return tea.Batch(fetchAssets(m.ctx.apiURL, m.ctx.user.ID), fetchSymbols(m.ctx.apiURL))
 }
 
 // navigate switches to the target screen, handing the optional selection to

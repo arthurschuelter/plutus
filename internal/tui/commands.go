@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -32,13 +33,24 @@ func getJSON(url string, out any) error {
 	return nil
 }
 
-func fetchAssets(baseURL string) tea.Cmd {
+func fetchAssets(baseURL, userID string) tea.Cmd {
 	return func() tea.Msg {
 		var data assetsResponse
-		if err := getJSON(endpoint(baseURL, "/assets"), &data); err != nil {
+		path := "/assets?user=" + url.QueryEscape(userID)
+		if err := getJSON(endpoint(baseURL, path), &data); err != nil {
 			return assetsMsg{err: fmt.Errorf("fetch assets: %w", err)}
 		}
 		return assetsMsg{assets: data.Assets}
+	}
+}
+
+func fetchUsers(baseURL string) tea.Cmd {
+	return func() tea.Msg {
+		var data usersResponse
+		if err := getJSON(endpoint(baseURL, "/users"), &data); err != nil {
+			return usersMsg{err: fmt.Errorf("fetch users: %w", err)}
+		}
+		return usersMsg{users: data.Users}
 	}
 }
 

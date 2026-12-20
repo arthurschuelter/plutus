@@ -5,13 +5,17 @@ import tea "github.com/charmbracelet/bubbletea"
 type screenID int
 
 const (
-	screenMainMenu screenID = iota
+	screenUser screenID = iota
+	screenProfile
+	screenMainMenu
 	screenStocks
 	screenAllocation
 	screenAllocationDetail
 )
 
 var screenOrder = []screenID{
+	screenUser,
+	screenProfile,
 	screenMainMenu,
 	screenStocks,
 	screenAllocation,
