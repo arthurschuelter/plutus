@@ -19,7 +19,7 @@ server:
 	go run $(PKG)
 
 tui:
-	go run ./cmd/tui -lang pt-BR
+	go run ./cmd/tui
 
 build:
 	go build -o $(BINARY) $(PKG)
