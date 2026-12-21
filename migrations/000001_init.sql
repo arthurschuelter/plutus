@@ -1,3 +1,4 @@
+-- +goose Up
 CREATE TABLE users (
   id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   email       TEXT NOT NULL UNIQUE,
@@ -39,3 +40,10 @@ CREATE TABLE asset_prices (
   close       NUMERIC(28,10) NOT NULL,
   PRIMARY KEY (asset_id, price_date)
 );
+
+-- +goose Down
+DROP TABLE IF EXISTS asset_prices;
+DROP TABLE IF EXISTS transactions;
+DROP TABLE IF EXISTS assets;
+DROP TABLE IF EXISTS portfolios;
+DROP TABLE IF EXISTS users;
