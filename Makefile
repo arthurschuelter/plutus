@@ -6,7 +6,7 @@ PKG := ./cmd/api
 help: 
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-8s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-api:
+server:
 	go run $(PKG)
 
 tui:
