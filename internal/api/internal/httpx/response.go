@@ -1,0 +1,16 @@
+// Package httpx provides shared HTTP response helpers for API handlers.
+package httpx
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+)
+
+// WriteJSON encodes response as JSON with the application/json content type.
+func WriteJSON(w http.ResponseWriter, response any) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		log.Printf("write response: %v", err)
+	}
+}

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/arthurschuelter/plutus/cmd/api/cache"
+	"github.com/arthurschuelter/plutus/internal/api/cache"
 	"github.com/arthurschuelter/plutus/internal/i18n"
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/table"

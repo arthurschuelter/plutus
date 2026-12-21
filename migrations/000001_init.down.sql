@@ -1,0 +1,5 @@
+DROP TABLE IF EXISTS asset_prices;
+DROP TABLE IF EXISTS transactions;
+DROP TABLE IF EXISTS assets;
+DROP TABLE IF EXISTS portfolios;
+DROP TABLE IF EXISTS users;

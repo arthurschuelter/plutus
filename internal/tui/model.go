@@ -1,7 +1,7 @@
 package tui
 
 import (
-	"github.com/arthurschuelter/plutus/cmd/api/cache"
+	"github.com/arthurschuelter/plutus/internal/api/cache"
 	"github.com/arthurschuelter/plutus/internal/i18n"
 	"github.com/arthurschuelter/plutus/internal/portfolio"
 	"github.com/charmbracelet/bubbles/help"
