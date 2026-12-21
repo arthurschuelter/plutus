@@ -9,6 +9,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the pgx database/sql driver
 
@@ -191,6 +192,84 @@ func (s *Store) resolveUserID(ctx context.Context, userID string) (int64, error)
 		return 0, portfolio.ErrUserNotFound
 	}
 	return id, nil
+}
+
+// HasDailyPrices reports whether asset prices exist for date.
+func (s *Store) HasDailyPrices(ctx context.Context, date time.Time) (bool, error) {
+	var exists bool
+	if err := s.db.QueryRowContext(ctx,
+		"SELECT EXISTS (SELECT 1 FROM asset_prices WHERE price_date = $1)", date,
+	).Scan(&exists); err != nil {
+		return false, fmt.Errorf("check daily prices: %w", err)
+	}
+	return exists, nil
+}
+
+// SaveDailyPrices stores one close price per asset for date.
+func (s *Store) SaveDailyPrices(ctx context.Context, date time.Time, symbols []cache.Symbol) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin daily prices: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	for _, symbol := range symbols {
+		name := strings.ToUpper(strings.TrimSpace(symbol.Name))
+		if name == "" {
+			continue
+		}
+		assetID, err := upsertAsset(ctx, tx, name)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO asset_prices (asset_id, price_date, close)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (asset_id, price_date) DO NOTHING`,
+			assetID, date, symbol.Price,
+		); err != nil {
+			return fmt.Errorf("save price for %s: %w", name, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit daily prices: %w", err)
+	}
+	return nil
+}
+
+func upsertAsset(ctx context.Context, tx *sql.Tx, symbol string) (int64, error) {
+	var id int64
+	err := tx.QueryRowContext(ctx,
+		"SELECT id FROM assets WHERE UPPER(symbol) = $1 ORDER BY id LIMIT 1", symbol,
+	).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("lookup asset %s: %w", symbol, err)
+	}
+
+	assetType := inferAssetType(symbol)
+	if err := tx.QueryRowContext(ctx, `
+		INSERT INTO assets (symbol, exchange, type, currency)
+		VALUES ($1, 'B3', $2, 'BRL')
+		ON CONFLICT (symbol, exchange) DO UPDATE SET symbol = EXCLUDED.symbol
+		RETURNING id`, symbol, assetType,
+	).Scan(&id); err != nil {
+		return 0, fmt.Errorf("insert asset %s: %w", symbol, err)
+	}
+	return id, nil
+}
+
+func inferAssetType(symbol string) string {
+	switch {
+	case strings.HasSuffix(symbol, "34"):
+		return string(portfolio.ClassGlobal)
+	case strings.HasSuffix(symbol, "11"):
+		return string(portfolio.ClassETF)
+	default:
+		return string(portfolio.ClassStock)
+	}
 }
 
 // Symbols returns the latest close price for each asset that has prices.

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/arthurschuelter/plutus/internal/api"
+	"github.com/arthurschuelter/plutus/internal/api/cache"
 	"github.com/arthurschuelter/plutus/internal/api/store"
 	"github.com/joho/godotenv"
 )
@@ -38,6 +39,13 @@ func main() {
 
 	if err := api.Migrate(ctx, st.DB()); err != nil {
 		log.Fatal("Error migrating database: ", err)
+	}
+
+	updated, err := cache.SyncDaily(ctx, st, "cache.json", time.Now())
+	if err != nil {
+		log.Printf("daily asset prices not updated: %v", err)
+	} else if updated {
+		log.Println("daily asset prices updated")
 	}
 
 	server := api.NewServer(*addr, api.NewHandler(st))

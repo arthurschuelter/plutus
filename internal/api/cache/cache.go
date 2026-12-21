@@ -1,54 +1,66 @@
-// Package cache reads and writes the on-disk quote cache.
+// Package cache manages the daily asset price cache in PostgreSQL.
 package cache
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"time"
 )
 
-const (
-	maxAge     = 12 * time.Hour
-	timeLayout = "2006-01-02 15-04-05"
-)
-
+// Symbol is a quote for an asset symbol.
 type Symbol struct {
 	Name  string  `json:"Name"`
 	Price float64 `json:"Price"`
 }
 
+// Store persists daily asset prices.
+type Store interface {
+	HasDailyPrices(ctx context.Context, date time.Time) (bool, error)
+	SaveDailyPrices(ctx context.Context, date time.Time, symbols []Symbol) error
+}
+
 type file struct {
-	Date    string   `json:"Date"`
 	Symbols []Symbol `json:"Symbols"`
 }
 
-// Returns cached symbols when the file is less than maxAge.
-func ReadFreshCache(path string, now time.Time) ([]Symbol, bool, error) {
+// ReadFile loads symbols from the on-disk quote cache.
+func ReadFile(path string) ([]Symbol, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, false, err
+		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
 	var cached file
 	if err := json.Unmarshal(data, &cached); err != nil {
-		return nil, false, err
+		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
-	updatedAt, err := time.Parse(timeLayout, cached.Date)
-	if err != nil {
-		return nil, false, err
-	}
-	age := now.Sub(updatedAt)
-	if age < 0 || age >= maxAge {
-		return nil, false, nil
-	}
-	return cached.Symbols, true, nil
+	return cached.Symbols, nil
 }
 
-// WriteCache writes symbols and their current timestamp to path.
-func WriteCache(path string, symbols []Symbol) error {
-	cached := file{Date: time.Now().Format(timeLayout), Symbols: symbols}
-	data, err := json.MarshalIndent(cached, "", "  ")
+// SyncDaily ensures the database has one price value per asset for now's date.
+// If the day's prices already exist, it does nothing; otherwise it stores the
+// values from the quote cache file.
+func SyncDaily(ctx context.Context, store Store, path string, now time.Time) (bool, error) {
+	date := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+
+	hasPrices, err := store.HasDailyPrices(ctx, date)
 	if err != nil {
-		return err
+		return false, fmt.Errorf("check daily prices: %w", err)
 	}
-	return os.WriteFile(path, data, 0o644)
+	if hasPrices {
+		return false, nil
+	}
+
+	symbols, err := ReadFile(path)
+	if err != nil {
+		return false, err
+	}
+	if len(symbols) == 0 {
+		return false, nil
+	}
+	if err := store.SaveDailyPrices(ctx, date, symbols); err != nil {
+		return false, fmt.Errorf("save daily prices: %w", err)
+	}
+	return true, nil
 }

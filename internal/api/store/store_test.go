@@ -41,6 +41,20 @@ func TestApplyTransaction(t *testing.T) {
 	}
 }
 
+func TestInferAssetType(t *testing.T) {
+	tests := map[string]string{
+		"PETR4":  string(portfolio.ClassStock),
+		"PETR3":  string(portfolio.ClassStock),
+		"HGLG11": string(portfolio.ClassETF),
+		"AAPL34": string(portfolio.ClassGlobal),
+	}
+	for symbol, want := range tests {
+		if got := inferAssetType(symbol); got != want {
+			t.Errorf("inferAssetType(%q) = %q, want %q", symbol, got, want)
+		}
+	}
+}
+
 func TestAssetClass(t *testing.T) {
 	tests := []struct {
 		assetType, exchange, currency string
