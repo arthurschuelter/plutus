@@ -59,6 +59,11 @@ type assetsMsg struct {
 	err    error
 }
 
+type assetUpdatedMsg struct {
+	assets []Asset
+	err    error
+}
+
 type symbolsResponse struct {
 	Symbols []cache.Symbol `json:"symbols"`
 }
@@ -109,6 +114,7 @@ func New(apiURL string, tr *i18n.Translator) Model {
 			screenProfile:          newProfileScreen(ctx),
 			screenMainMenu:         newMainMenuScreen(ctx),
 			screenStocks:           newStocksScreen(ctx),
+			screenEditAsset:        newEditAssetScreen(ctx),
 			screenAllocation:       newAllocationScreen(ctx),
 			screenAllocationDetail: newAllocationDetailScreen(ctx),
 		},
@@ -153,6 +159,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.ctx.symbols = msg.symbols
 		}
 		return m, m.broadcast(msg)
+	case assetUpdatedMsg:
+		if msg.err == nil {
+			m.ctx.assets = msg.assets
+		}
+		return m, m.broadcast(msg)
 	case usersMsg:
 		m.finishFetch(msg.err)
 		if msg.err == nil {
@@ -193,8 +204,14 @@ func (m *Model) reload() tea.Cmd {
 // navigate switches to the target screen, handing the optional selection to
 // screens that accept one.
 func (m *Model) navigate(msg navigateMsg) {
-	if target, ok := m.screens[msg.to].(groupSetter); ok {
-		target.setGroup(msg.group)
+	target := m.screens[msg.to]
+	if setter, ok := target.(groupSetter); ok {
+		setter.setGroup(msg.group)
+	}
+	if msg.hasAsset {
+		if setter, ok := target.(assetSetter); ok {
+			setter.setAsset(msg.asset)
+		}
 	}
 	m.screen = msg.to
 }

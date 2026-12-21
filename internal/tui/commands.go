@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/arthurschuelter/plutus/internal/portfolio"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -51,6 +53,36 @@ func fetchUsers(baseURL string) tea.Cmd {
 			return usersMsg{err: fmt.Errorf("fetch users: %w", err)}
 		}
 		return usersMsg{users: data.Users}
+	}
+}
+
+func updateAsset(baseURL, userID string, update portfolio.AssetUpdate) tea.Cmd {
+	return func() tea.Msg {
+		body, err := json.Marshal(update)
+		if err != nil {
+			return assetUpdatedMsg{err: fmt.Errorf("encode update: %w", err)}
+		}
+		path := "/assets?user=" + url.QueryEscape(userID)
+		req, err := http.NewRequest(http.MethodPatch, endpoint(baseURL, path), bytes.NewReader(body))
+		if err != nil {
+			return assetUpdatedMsg{err: fmt.Errorf("build update: %w", err)}
+		}
+		req.Header.Set("Content-Type", "application/json")
+
+		client := &http.Client{Timeout: 10 * time.Second}
+		resp, err := client.Do(req)
+		if err != nil {
+			return assetUpdatedMsg{err: fmt.Errorf("update asset: %w", err)}
+		}
+		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode != http.StatusOK {
+			return assetUpdatedMsg{err: fmt.Errorf("update asset: HTTP %s", resp.Status)}
+		}
+		var data assetsResponse
+		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+			return assetUpdatedMsg{err: fmt.Errorf("decode: %w", err)}
+		}
+		return assetUpdatedMsg{assets: data.Assets}
 	}
 }
 

@@ -51,3 +51,12 @@ func translateClass(class AssetClass) string {
 	}
 	return strings.ToUpper(string(class))
 }
+
+func isFixedIncome(class AssetClass) bool {
+	switch normalizeClass(class) {
+	case ClassFix, ClassCDB, ClassLCA, ClassLCI, ClassTreasure:
+		return true
+	default:
+		return false
+	}
+}

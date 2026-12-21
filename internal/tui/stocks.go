@@ -46,8 +46,8 @@ func (s *stocksScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		s.table.SetWidth(tableWidth)
 		s.table.SetHeight(max(2, msg.Height-7))
 		return s, nil
-	case assetsMsg, symbolsMsg:
-		s.table.SetRows(stockTableRows(s.ctx))
+	case assetsMsg, symbolsMsg, assetUpdatedMsg:
+		s.refreshRows()
 		return s, nil
 	case tea.KeyMsg:
 		switch {
@@ -57,12 +57,30 @@ func (s *stocksScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 			return s, navigateTo(screenMainMenu)
 		case key.Matches(msg, s.keys.Reload):
 			return s, requestReload()
+		case key.Matches(msg, s.keys.Edit):
+			rows := stockRows(s.ctx)
+			if len(rows) == 0 {
+				return s, nil
+			}
+			cursor := clamp(s.table.Cursor(), 0, len(rows)-1)
+			if rows[cursor].hasAsset {
+				return s, navigateToAsset(screenEditAsset, rows[cursor].asset)
+			}
+			return s, nil
 		}
 	}
 
 	var cmd tea.Cmd
 	s.table, cmd = s.table.Update(msg)
 	return s, cmd
+}
+
+func (s *stocksScreen) refreshRows() {
+	rows := stockTableRows(s.ctx)
+	s.table.SetRows(rows)
+	if len(rows) > 0 && (s.table.Cursor() < 0 || s.table.Cursor() >= len(rows)) {
+		s.table.SetCursor(0)
+	}
 }
 
 func (s *stocksScreen) View() string {
@@ -92,12 +110,12 @@ func (s *stocksScreen) View() string {
 }
 
 func (s *stocksScreen) ShortHelp() []key.Binding {
-	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Back, s.keys.Reload, s.keys.Quit}
+	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Edit, s.keys.Back, s.keys.Reload, s.keys.Quit}
 }
 
 func (s *stocksScreen) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{s.keys.Up, s.keys.Down},
+		{s.keys.Up, s.keys.Down, s.keys.Edit},
 		{s.keys.Back, s.keys.Reload, s.keys.Quit},
 	}
 }
@@ -127,23 +145,9 @@ func stockRows(ctx *appContext) []stockRow {
 		quotes[strings.ToUpper(symbol.Name)] = symbol
 	}
 
-	cdbAsset := Asset{Class: ClassFix, Label: ctx.tr.T(i18n.StocksFixedIncome), Quantity: 1, TotalCost: 0, AverageCost: 0}
-
-	rows := make([]stockRow, 0, len(ctx.assets)+1)
-	hasFixedIncome := false
+	rows := make([]stockRow, 0, len(ctx.assets))
 	for _, asset := range ctx.assets {
-		if normalizeClass(asset.Class) == ClassFix {
-			hasFixedIncome = true
-			cdbAsset.TotalCost += asset.TotalCost
-			cdbAsset.AverageCost += asset.AverageCost * float64(asset.Quantity)
-			continue
-		}
-
 		rows = append(rows, AssetToRow(asset, quotes))
-	}
-
-	if hasFixedIncome {
-		rows = append(rows, AssetToRow(cdbAsset, quotes))
 	}
 	return rows
 }

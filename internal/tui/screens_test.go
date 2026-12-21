@@ -1,26 +1,39 @@
 package tui
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/arthurschuelter/plutus/internal/api/cache"
 	"github.com/arthurschuelter/plutus/internal/i18n"
+	"github.com/arthurschuelter/plutus/internal/portfolio"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
 type apiStub struct {
-	assets  int
-	symbols int
-	luiza   int
+	assets   int
+	symbols  int
+	luiza    int
+	updates  []portfolio.AssetUpdate
+	holdings []portfolio.Asset
+	prices   map[string]float64
 }
 
 func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 	t.Helper()
 
-	stub := &apiStub{}
+	stub := &apiStub{
+		holdings: []portfolio.Asset{
+			{Symbol: "PETR4", Label: "Petrobras", Quantity: 10, TotalCost: 100, AverageCost: 10, Class: portfolio.ClassStock},
+			{Symbol: "HGLG11", Label: "HGLG11", Quantity: 5, TotalCost: 500, AverageCost: 100, Class: portfolio.ClassFII},
+			{Symbol: "CDB Demo", Label: "CDB Demo", Quantity: 1, TotalCost: 1000, AverageCost: 1000, Class: portfolio.ClassFix},
+		},
+		prices: map[string]float64{"PETR4": 12},
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /users", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -37,15 +50,41 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 			_, _ = fmt.Fprint(w, `{"assets":[]}`)
 			return
 		}
-		_, _ = fmt.Fprint(w, `{"assets":[
-			{"symbol":"PETR4","quantity":10,"totalCost":100,"averageCost":10,"class":"stock"},
-			{"symbol":"HGLG11","quantity":5,"totalCost":500,"averageCost":100,"class":"fii"}
-		]}`)
+		_ = json.NewEncoder(w).Encode(assetsResponse{Assets: stub.holdings})
+	})
+	mux.HandleFunc("PATCH /assets", func(w http.ResponseWriter, r *http.Request) {
+		var update portfolio.AssetUpdate
+		if err := json.NewDecoder(r.Body).Decode(&update); err != nil {
+			http.Error(w, "invalid body", http.StatusBadRequest)
+			return
+		}
+		stub.updates = append(stub.updates, update)
+		for i := range stub.holdings {
+			if stub.holdings[i].Symbol != update.Symbol {
+				continue
+			}
+			if update.Quantity != nil {
+				stub.holdings[i].Quantity = *update.Quantity
+			}
+			if update.Price != nil {
+				stub.prices[strings.ToUpper(update.Symbol)] = *update.Price
+			}
+			if update.AveragePrice != nil {
+				stub.holdings[i].TotalCost = *update.AveragePrice * float64(stub.holdings[i].Quantity)
+				stub.holdings[i].AverageCost = *update.AveragePrice
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(assetsResponse{Assets: stub.holdings})
 	})
 	mux.HandleFunc("GET /symbols", func(w http.ResponseWriter, r *http.Request) {
 		stub.symbols++
+		symbols := make([]cache.Symbol, 0, len(stub.prices))
+		for name, price := range stub.prices {
+			symbols = append(symbols, cache.Symbol{Name: name, Price: price})
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprint(w, `{"symbols":[{"Name":"PETR4","Price":12}]}`)
+		_ = json.NewEncoder(w).Encode(symbolsResponse{Symbols: symbols})
 	})
 
 	srv := httptest.NewServer(mux)
@@ -184,6 +223,155 @@ func TestReloadRefetchesFromAPI(t *testing.T) {
 	}
 	if got := model.View(); !strings.Contains(got, "PETR4") {
 		t.Fatalf("expected stocks table after reload:\n%s", got)
+	}
+}
+
+func TestEditAssetQuantity(t *testing.T) {
+	model, stub := newMainMenuModel(t)
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // PETR4 -> edit
+	view := model.View()
+	for _, want := range []string{"Edit asset", "PETR4", "Current quantity: 10", "Quantity: 10"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("edit view missing %q:\n%s", want, view)
+		}
+	}
+
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyUp})   // 11
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyDown}) // 10
+	model = press(t, model, keyRune('+'))                  // 11
+	if got := model.View(); !strings.Contains(got, "Quantity: 11") {
+		t.Fatalf("expected quantity 11 in input:\n%s", got)
+	}
+
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // save
+	if len(stub.updates) != 1 {
+		t.Fatalf("updates = %+v", stub.updates)
+	}
+	update := stub.updates[0]
+	if update.Symbol != "PETR4" || update.Quantity == nil || *update.Quantity != 11 || update.Price != nil || update.AveragePrice != nil {
+		t.Fatalf("update = %+v", update)
+	}
+	if got := model.View(); !strings.Contains(got, "Listing all stocks") {
+		t.Fatalf("expected stocks screen after save:\n%s", got)
+	}
+}
+
+func TestEditAssetFixedIncomeValue(t *testing.T) {
+	model, stub := newMainMenuModel(t)
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))                   // CDB Demo row
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // edit
+
+	view := model.View()
+	for _, want := range []string{"Edit asset", "CDB DEMO", "Price (R$): 1000.00", "Avg Price (R$): 1000.00"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("edit view missing %q:\n%s", want, view)
+		}
+	}
+
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyUp}) // price 1100
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyTab})
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyDown}) // avg price 900
+	if got := model.View(); !strings.Contains(got, "Price (R$): 1100.00") || !strings.Contains(got, "Avg Price (R$): 900.00") {
+		t.Fatalf("expected edited price and avg price:\n%s", got)
+	}
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if len(stub.updates) != 1 {
+		t.Fatalf("updates = %+v", stub.updates)
+	}
+	update := stub.updates[0]
+	if update.Symbol != "CDB Demo" || update.Price == nil || *update.Price != 1100 ||
+		update.AveragePrice == nil || *update.AveragePrice != 900 || update.Quantity != nil {
+		t.Fatalf("update = %+v", update)
+	}
+	if got := model.View(); !strings.Contains(got, "Listing all stocks") || !strings.Contains(got, "1,100.00") {
+		t.Fatalf("expected stocks screen with updated price:\n%s", got)
+	}
+}
+
+func TestEditAssetTypeReplacesValue(t *testing.T) {
+	model, stub := newMainMenuModel(t)
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // CDB Demo -> edit
+
+	for _, r := range "8030" {
+		model = press(t, model, keyRune(r))
+	}
+	if got := model.View(); !strings.Contains(got, "Price (R$): 8030") {
+		t.Fatalf("expected typed price to replace prefilled value:\n%s", got)
+	}
+
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyTab})
+	for _, r := range "7900" {
+		model = press(t, model, keyRune(r))
+	}
+	if got := model.View(); !strings.Contains(got, "Avg Price (R$): 7900") {
+		t.Fatalf("expected typed avg price to replace prefilled value:\n%s", got)
+	}
+
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if len(stub.updates) != 1 {
+		t.Fatalf("updates = %+v", stub.updates)
+	}
+	update := stub.updates[0]
+	if update.Price == nil || *update.Price != 8030 || update.AveragePrice == nil || *update.AveragePrice != 7900 {
+		t.Fatalf("update = %+v", update)
+	}
+	if got := model.View(); !strings.Contains(got, "Listing all stocks") {
+		t.Fatalf("expected stocks screen after save:\n%s", got)
+	}
+}
+
+func TestEditAssetTypeReplacesQuantity(t *testing.T) {
+	model, stub := newMainMenuModel(t)
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // PETR4 -> edit
+
+	for _, r := range "25" {
+		model = press(t, model, keyRune(r))
+	}
+	if got := model.View(); !strings.Contains(got, "Quantity: 25") {
+		t.Fatalf("expected typed quantity to replace prefilled value:\n%s", got)
+	}
+
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if len(stub.updates) != 1 {
+		t.Fatalf("updates = %+v", stub.updates)
+	}
+	update := stub.updates[0]
+	if update.Quantity == nil || *update.Quantity != 25 {
+		t.Fatalf("update = %+v", update)
+	}
+	if got := model.View(); !strings.Contains(got, "Listing all stocks") {
+		t.Fatalf("expected stocks screen after save:\n%s", got)
+	}
+}
+
+func TestEditAssetValidationAndCancel(t *testing.T) {
+	model, stub := newMainMenuModel(t)
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // PETR4 -> edit
+
+	model = press(t, model, keyRune('.'))
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if len(stub.updates) != 0 {
+		t.Fatalf("invalid input should not save: %+v", stub.updates)
+	}
+	if got := model.View(); !strings.Contains(got, "Invalid quantity") {
+		t.Fatalf("expected validation error:\n%s", got)
+	}
+
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEsc})
+	if got := model.View(); !strings.Contains(got, "Listing all stocks") {
+		t.Fatalf("expected stocks screen after cancel:\n%s", got)
+	}
+	if len(stub.updates) != 0 {
+		t.Fatalf("cancel should not save: %+v", stub.updates)
 	}
 }
 

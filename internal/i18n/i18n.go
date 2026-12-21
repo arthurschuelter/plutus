@@ -64,6 +64,20 @@ const (
 	KeysQuit                     Key = "keys.quit"
 	KeysBack                     Key = "keys.back"
 	KeysReload                   Key = "keys.reload"
+	KeysEdit                     Key = "keys.edit"
+	KeysSave                     Key = "keys.save"
+	KeysIncrease                 Key = "keys.increase"
+	KeysDecrease                 Key = "keys.decrease"
+	KeysSwitch                   Key = "keys.switch"
+	EditAssetSubtitle            Key = "edit_asset.subtitle"
+	EditAssetCurrentQuantity     Key = "edit_asset.current_quantity"
+	EditAssetQuantity            Key = "edit_asset.quantity"
+	EditAssetPrice               Key = "edit_asset.price"
+	EditAssetAveragePrice        Key = "edit_asset.average_price"
+	EditAssetSaving              Key = "edit_asset.saving"
+	EditAssetInvalidQuantity     Key = "edit_asset.invalid_quantity"
+	EditAssetInvalidPrice        Key = "edit_asset.invalid_price"
+	EditAssetInvalidAveragePrice Key = "edit_asset.invalid_average_price"
 )
 
 var messages = map[Locale]map[Key]string{
@@ -113,6 +127,20 @@ var messages = map[Locale]map[Key]string{
 		KeysQuit:                     "quit",
 		KeysBack:                     "back",
 		KeysReload:                   "reload",
+		KeysEdit:                     "edit",
+		KeysSave:                     "save",
+		KeysIncrease:                 "increase",
+		KeysDecrease:                 "decrease",
+		KeysSwitch:                   "switch",
+		EditAssetSubtitle:            "Edit asset",
+		EditAssetCurrentQuantity:     "Current quantity",
+		EditAssetQuantity:            "Quantity",
+		EditAssetPrice:               "Price (R$)",
+		EditAssetAveragePrice:        "Avg Price (R$)",
+		EditAssetSaving:              "Saving...",
+		EditAssetInvalidQuantity:     "Invalid quantity",
+		EditAssetInvalidPrice:        "Invalid price",
+		EditAssetInvalidAveragePrice: "Invalid avg price",
 	},
 	LocalePTBR: {
 		MainMenuSubtitle:             "Navegador de portfólio",
@@ -160,6 +188,20 @@ var messages = map[Locale]map[Key]string{
 		KeysQuit:                     "sair",
 		KeysBack:                     "voltar",
 		KeysReload:                   "recarregar",
+		KeysEdit:                     "editar",
+		KeysSave:                     "salvar",
+		KeysIncrease:                 "aumentar",
+		KeysDecrease:                 "diminuir",
+		KeysSwitch:                   "trocar",
+		EditAssetSubtitle:            "Editar ativo",
+		EditAssetCurrentQuantity:     "Quantidade atual",
+		EditAssetQuantity:            "Quantidade",
+		EditAssetPrice:               "Preço (R$)",
+		EditAssetAveragePrice:        "Preço Médio (R$)",
+		EditAssetSaving:              "Salvando...",
+		EditAssetInvalidQuantity:     "Quantidade inválida",
+		EditAssetInvalidPrice:        "Preço inválido",
+		EditAssetInvalidAveragePrice: "Preço médio inválido",
 	},
 }
 

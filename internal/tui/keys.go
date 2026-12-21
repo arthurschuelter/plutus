@@ -11,6 +11,7 @@ type bindings struct {
 	Select key.Binding
 	Back   key.Binding
 	Reload key.Binding
+	Edit   key.Binding
 	Quit   key.Binding
 }
 
@@ -35,6 +36,10 @@ func newBindings(tr *i18n.Translator) bindings {
 		Reload: key.NewBinding(
 			key.WithKeys("r"),
 			key.WithHelp("r", tr.T(i18n.KeysReload)),
+		),
+		Edit: key.NewBinding(
+			key.WithKeys("enter"),
+			key.WithHelp("enter", tr.T(i18n.KeysEdit)),
 		),
 		Quit: key.NewBinding(
 			key.WithKeys("q", "ctrl+c"),
