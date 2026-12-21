@@ -16,6 +16,7 @@ type Store interface {
 	Symbols(ctx context.Context) ([]cache.Symbol, error)
 	Assets(ctx context.Context, userID string) ([]portfolio.Asset, error)
 	Users(ctx context.Context) ([]portfolio.User, error)
+	UpdateAsset(ctx context.Context, userID string, update portfolio.AssetUpdate) ([]portfolio.Asset, error)
 }
 
 // NewHandler builds the HTTP router for the API.
@@ -23,6 +24,7 @@ func NewHandler(store Store) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /symbols", symbolshandler.New(store))
 	mux.Handle("GET /assets", assetshandler.New(store))
+	mux.Handle("PATCH /assets", assetshandler.NewEdit(store))
 	mux.Handle("GET /users", usershandler.New(store))
 	return mux
 }

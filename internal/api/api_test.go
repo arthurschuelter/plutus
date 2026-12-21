@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/arthurschuelter/plutus/internal/api/cache"
@@ -25,6 +26,17 @@ func (f fakeStore) Users(context.Context) ([]portfolio.User, error) {
 }
 
 func (f fakeStore) Assets(_ context.Context, userID string) ([]portfolio.Asset, error) {
+	if userID == "" {
+		userID = "1"
+	}
+	assets, ok := f.assets[userID]
+	if !ok {
+		return nil, portfolio.ErrUserNotFound
+	}
+	return assets, nil
+}
+
+func (f fakeStore) UpdateAsset(_ context.Context, userID string, update portfolio.AssetUpdate) ([]portfolio.Asset, error) {
 	if userID == "" {
 		userID = "1"
 	}
@@ -61,5 +73,12 @@ func TestRoutes(t *testing.T) {
 		if rec.Code != tc.want {
 			t.Errorf("GET %s status = %d, want %d", tc.path, rec.Code, tc.want)
 		}
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPatch, "/assets?user=1", strings.NewReader(`{"symbol":"PETR4","quantity":20}`))
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Errorf("PATCH /assets status = %d, want %d", rec.Code, http.StatusOK)
 	}
 }

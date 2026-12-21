@@ -1,0 +1,115 @@
+package assets
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/arthurschuelter/plutus/internal/portfolio"
+)
+
+type fakeEditStore struct {
+	assets  []portfolio.Asset
+	err     error
+	userIDs []string
+	updates []portfolio.AssetUpdate
+}
+
+func (f *fakeEditStore) UpdateAsset(_ context.Context, userID string, update portfolio.AssetUpdate) ([]portfolio.Asset, error) {
+	f.userIDs = append(f.userIDs, userID)
+	f.updates = append(f.updates, update)
+	return f.assets, f.err
+}
+
+func TestEditHandlerQuantity(t *testing.T) {
+	store := &fakeEditStore{assets: []portfolio.Asset{{Symbol: "PETR4", Quantity: 15, Class: portfolio.ClassStock}}}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPatch, "/assets?user=1", strings.NewReader(`{"symbol":"PETR4","quantity":15}`))
+
+	NewEdit(store).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	if len(store.userIDs) != 1 || store.userIDs[0] != "1" {
+		t.Fatalf("userIDs = %v, want [1]", store.userIDs)
+	}
+	if len(store.updates) != 1 {
+		t.Fatalf("updates = %+v", store.updates)
+	}
+	update := store.updates[0]
+	if update.Symbol != "PETR4" || update.Quantity == nil || *update.Quantity != 15 || update.Price != nil || update.AveragePrice != nil {
+		t.Fatalf("update = %+v", update)
+	}
+	var got Response
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(got.Assets) != 1 || got.Assets[0].Quantity != 15 {
+		t.Fatalf("assets = %+v", got.Assets)
+	}
+}
+
+func TestEditHandlerPrice(t *testing.T) {
+	store := &fakeEditStore{}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPatch, "/assets", strings.NewReader(`{"symbol":"CDB Demo","price":1200.5,"averagePrice":1000}`))
+
+	NewEdit(store).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	update := store.updates[0]
+	if update.Price == nil || *update.Price != 1200.5 || update.AveragePrice == nil || *update.AveragePrice != 1000 || update.Quantity != nil {
+		t.Fatalf("update = %+v", update)
+	}
+}
+
+func TestEditHandlerValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+		want int
+	}{
+		{name: "invalid json", body: `{`, want: http.StatusBadRequest},
+		{name: "missing symbol", body: `{"quantity":1}`, want: http.StatusBadRequest},
+		{name: "missing fields", body: `{"symbol":"PETR4"}`, want: http.StatusBadRequest},
+		{name: "only symbol and zero", body: `{"symbol":"PETR4","price":null}`, want: http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPatch, "/assets", strings.NewReader(tc.body))
+			NewEdit(&fakeEditStore{}).ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
+			}
+		})
+	}
+}
+
+func TestEditHandlerStoreErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		want int
+	}{
+		{name: "unknown user", err: portfolio.ErrUserNotFound, want: http.StatusNotFound},
+		{name: "unknown asset", err: portfolio.ErrAssetNotFound, want: http.StatusNotFound},
+		{name: "invalid update", err: portfolio.ErrInvalidAssetUpdate, want: http.StatusBadRequest},
+		{name: "internal", err: errors.New("boom"), want: http.StatusInternalServerError},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPatch, "/assets", strings.NewReader(`{"symbol":"PETR4","quantity":1}`))
+			NewEdit(&fakeEditStore{err: tc.err}).ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
+			}
+		})
+	}
+}

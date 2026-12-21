@@ -91,7 +91,8 @@ func (s *Store) Assets(ctx context.Context, userID string) ([]portfolio.Asset, e
 		SELECT a.id, a.symbol, a.exchange, a.type, a.currency,
 		       t.type, t.quantity::double precision,
 		       COALESCE(t.price, 0)::double precision,
-		       COALESCE(t.fee, 0)::double precision
+		       COALESCE(t.fee, 0)::double precision,
+		       COALESCE(t.amount, 0)::double precision
 		FROM portfolios p
 		JOIN transactions t ON t.portfolio_id = p.id
 		JOIN assets a ON a.id = t.asset_id
@@ -115,10 +116,11 @@ func (s *Store) Assets(ctx context.Context, userID string) ([]portfolio.Asset, e
 			quantity  float64
 			price     float64
 			fee       float64
+			amount    float64
 		)
 		if err := rows.Scan(
 			&assetID, &symbol, &exchange, &assetType, &currency,
-			&txType, &quantity, &price, &fee,
+			&txType, &quantity, &price, &fee, &amount,
 		); err != nil {
 			return nil, fmt.Errorf("scan asset: %w", err)
 		}
@@ -133,7 +135,7 @@ func (s *Store) Assets(ctx context.Context, userID string) ([]portfolio.Asset, e
 			holdings[assetID] = h
 			order = append(order, assetID)
 		}
-		applyTransaction(h, txType, quantity, price, fee)
+		applyTransaction(h, txType, quantity, price, fee, amount)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate assets: %w", err)
@@ -312,7 +314,7 @@ type holding struct {
 	cost      float64
 }
 
-func applyTransaction(h *holding, txType string, quantity, price, fee float64) {
+func applyTransaction(h *holding, txType string, quantity, price, fee, amount float64) {
 	switch txType {
 	case "buy":
 		h.quantity += quantity
@@ -338,6 +340,11 @@ func applyTransaction(h *holding, txType string, quantity, price, fee float64) {
 		}
 	case "split":
 		h.quantity += quantity
+	case "adjust":
+		h.cost += amount
+		if h.cost < 0 {
+			h.cost = 0
+		}
 	case "dividend", "fee":
 	default:
 		h.quantity += quantity

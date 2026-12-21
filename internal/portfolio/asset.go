@@ -1,6 +1,9 @@
 package portfolio
 
-import "strings"
+import (
+	"errors"
+	"strings"
+)
 
 type AssetClass string
 
@@ -23,6 +26,22 @@ type Asset struct {
 	TotalCost   float64    `json:"totalCost"`
 	AverageCost float64    `json:"averageCost"`
 	Class       AssetClass `json:"class"`
+}
+
+// ErrAssetNotFound indicates the requested asset is not held by the user.
+var ErrAssetNotFound = errors.New("asset not found")
+
+// ErrInvalidAssetUpdate indicates an update is not valid for the asset class.
+var ErrInvalidAssetUpdate = errors.New("invalid asset update")
+
+// AssetUpdate describes a change to a single holding. Quantity applies to
+// variable income holdings, while Price and AveragePrice apply to fixed
+// income holdings.
+type AssetUpdate struct {
+	Symbol       string   `json:"symbol"`
+	Quantity     *int     `json:"quantity,omitempty"`
+	Price        *float64 `json:"price,omitempty"`
+	AveragePrice *float64 `json:"averagePrice,omitempty"`
 }
 
 // Name returns the display name for the asset.
