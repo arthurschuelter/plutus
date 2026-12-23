@@ -17,6 +17,7 @@ const (
 	ClassLCA      AssetClass = "lca"
 	ClassLCI      AssetClass = "lci"
 	ClassTreasure AssetClass = "treasure"
+	ClassCrypto   AssetClass = "crypto"
 )
 
 type Asset struct {

@@ -377,6 +377,8 @@ func assetClass(assetType, exchange, currency string) portfolio.AssetClass {
 		return portfolio.ClassTreasure
 	case "bond", "fix", "fixed_income":
 		return portfolio.ClassFix
+	case "crypto":
+		return portfolio.ClassCrypto
 	default:
 		return portfolio.AssetClass(normalized)
 	}

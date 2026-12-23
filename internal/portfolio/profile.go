@@ -50,29 +50,33 @@ const (
 	AllocationGroupFixedIncome   AllocationGroup = "fixed_income"
 	AllocationGroupInternational AllocationGroup = "international"
 	AllocationGroupETFs          AllocationGroup = "etfs"
+	AllocationGroupCrypto        AllocationGroup = "crypto"
 )
 
 var profileTargets = map[Profile]map[AllocationGroup]float64{
 	ProfileConservative: {
 		AllocationGroupStocks:        5,
 		AllocationGroupFIIs:          10,
-		AllocationGroupFixedIncome:   65,
+		AllocationGroupFixedIncome:   64,
 		AllocationGroupInternational: 5,
 		AllocationGroupETFs:          15,
+		AllocationGroupCrypto:        1,
 	},
 	ProfileBalanced: {
-		AllocationGroupStocks:        25,
+		AllocationGroupStocks:        24,
 		AllocationGroupFIIs:          15,
-		AllocationGroupFixedIncome:   30,
+		AllocationGroupFixedIncome:   29,
 		AllocationGroupInternational: 10,
-		AllocationGroupETFs:          20,
+		AllocationGroupETFs:          19,
+		AllocationGroupCrypto:        3,
 	},
 	ProfileAggressive: {
-		AllocationGroupStocks:        40,
-		AllocationGroupFIIs:          10,
+		AllocationGroupStocks:        38,
+		AllocationGroupFIIs:          9,
 		AllocationGroupFixedIncome:   10,
-		AllocationGroupInternational: 25,
-		AllocationGroupETFs:          15,
+		AllocationGroupInternational: 24,
+		AllocationGroupETFs:          14,
+		AllocationGroupCrypto:        5,
 	},
 }
 

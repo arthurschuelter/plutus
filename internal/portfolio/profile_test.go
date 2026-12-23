@@ -1,6 +1,9 @@
 package portfolio
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestValidProfile(t *testing.T) {
 	for _, profile := range Profiles {
@@ -26,8 +29,14 @@ func TestProfileTargetsSumTo100(t *testing.T) {
 		AllocationGroupFixedIncome,
 		AllocationGroupInternational,
 		AllocationGroupETFs,
+		AllocationGroupCrypto,
 	}
 
+	wantCrypto := map[Profile]float64{
+		ProfileConservative: 1,
+		ProfileBalanced:     3,
+		ProfileAggressive:   5,
+	}
 	for _, profile := range Profiles {
 		var total float64
 		for _, group := range groups {
@@ -37,8 +46,11 @@ func TestProfileTargetsSumTo100(t *testing.T) {
 			}
 			total += target
 		}
-		if total != 100 {
+		if math.Abs(total-100) > 0.001 {
 			t.Errorf("%s targets sum to %.2f, want 100", profile, total)
+		}
+		if crypto := ProfileTarget(profile, AllocationGroupCrypto); crypto != wantCrypto[profile] {
+			t.Errorf("%s crypto target = %.2f, want %.2f", profile, crypto, wantCrypto[profile])
 		}
 	}
 }

@@ -19,6 +19,7 @@ const (
 	ClassLCA      = portfolio.ClassLCA
 	ClassLCI      = portfolio.ClassLCI
 	ClassTreasure = portfolio.ClassTreasure
+	ClassCrypto   = portfolio.ClassCrypto
 )
 
 var classLabels = map[AssetClass]string{
@@ -30,6 +31,7 @@ var classLabels = map[AssetClass]string{
 	ClassLCA:      "LCA",
 	ClassLCI:      "LCI",
 	ClassTreasure: "TRS",
+	ClassCrypto:   "CRY",
 }
 
 // ClassCDB: "CDB",

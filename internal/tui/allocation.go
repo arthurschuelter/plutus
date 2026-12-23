@@ -36,6 +36,7 @@ var allocationGroups = []allocationGroup{
 	{i18n.AllocationGroupFixedIncome, portfolio.AllocationGroupFixedIncome, []AssetClass{ClassFix, ClassCDB, ClassLCA, ClassLCI, ClassTreasure}},
 	{i18n.AllocationGroupInternational, portfolio.AllocationGroupInternational, []AssetClass{ClassGlobal}},
 	{i18n.AllocationGroupETFs, portfolio.AllocationGroupETFs, []AssetClass{ClassETF}},
+	{i18n.AllocationGroupCrypto, portfolio.AllocationGroupCrypto, []AssetClass{ClassCrypto}},
 }
 
 type allocationRow struct {

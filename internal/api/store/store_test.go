@@ -72,7 +72,7 @@ func TestAssetClass(t *testing.T) {
 		{"fii", "B3", "BRL", portfolio.ClassFII},
 		{"bond", "B3", "BRL", portfolio.ClassFix},
 		{"cdb", "B3", "BRL", portfolio.ClassCDB},
-		{"crypto", "CRYPTO", "USD", portfolio.AssetClass("crypto")},
+		{"crypto", "CRYPTO", "USD", portfolio.ClassCrypto},
 	}
 	for _, tc := range tests {
 		if got := assetClass(tc.assetType, tc.exchange, tc.currency); got != tc.want {
