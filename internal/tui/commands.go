@@ -86,6 +86,36 @@ func updateAsset(baseURL, userID string, update portfolio.AssetUpdate) tea.Cmd {
 	}
 }
 
+func updateProfile(baseURL, userID string, profile portfolio.Profile) tea.Cmd {
+	return func() tea.Msg {
+		body, err := json.Marshal(map[string]portfolio.Profile{"profile": profile})
+		if err != nil {
+			return profileUpdatedMsg{err: fmt.Errorf("encode profile: %w", err)}
+		}
+		path := "/users?user=" + url.QueryEscape(userID)
+		req, err := http.NewRequest(http.MethodPatch, endpoint(baseURL, path), bytes.NewReader(body))
+		if err != nil {
+			return profileUpdatedMsg{err: fmt.Errorf("build profile update: %w", err)}
+		}
+		req.Header.Set("Content-Type", "application/json")
+
+		client := &http.Client{Timeout: 10 * time.Second}
+		resp, err := client.Do(req)
+		if err != nil {
+			return profileUpdatedMsg{err: fmt.Errorf("update profile: %w", err)}
+		}
+		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode != http.StatusOK {
+			return profileUpdatedMsg{err: fmt.Errorf("update profile: HTTP %s", resp.Status)}
+		}
+		var data userResponse
+		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+			return profileUpdatedMsg{err: fmt.Errorf("decode: %w", err)}
+		}
+		return profileUpdatedMsg{user: data.User}
+	}
+}
+
 func fetchSymbols(baseURL string) tea.Cmd {
 	return func() tea.Msg {
 		var data symbolsResponse

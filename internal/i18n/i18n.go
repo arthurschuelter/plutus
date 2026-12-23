@@ -43,6 +43,7 @@ const (
 	UsersEmpty                   Key = "user.empty"
 	ProfileSubtitle              Key = "profile.subtitle"
 	ProfileName                  Key = "profile.name"
+	ProfileSaving                Key = "profile.saving"
 	MainMenuUser                 Key = "main_menu.user"
 	ProfileConservative          Key = "profile.conservative"
 	ProfileBalanced              Key = "profile.balanced"
@@ -106,6 +107,7 @@ var messages = map[Locale]map[Key]string{
 		UsersEmpty:                   "No users found.",
 		ProfileSubtitle:              "Choose an investor profile",
 		ProfileName:                  "Profile",
+		ProfileSaving:                "Saving...",
 		MainMenuUser:                 "Switch user",
 		ProfileConservative:          "Conservative",
 		ProfileBalanced:              "Balanced",
@@ -167,6 +169,7 @@ var messages = map[Locale]map[Key]string{
 		UsersEmpty:                   "Nenhum usuário encontrado.",
 		ProfileSubtitle:              "Escolha um perfil de investidor",
 		ProfileName:                  "Perfil",
+		ProfileSaving:                "Salvando...",
 		MainMenuUser:                 "Trocar usuário",
 		ProfileConservative:          "Conservador",
 		ProfileBalanced:              "Moderado",

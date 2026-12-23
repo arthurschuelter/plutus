@@ -37,30 +37,46 @@ func profileLabel(tr *i18n.Translator, profile portfolio.Profile) string {
 }
 
 type profileScreen struct {
-	ctx  *appContext
-	list list.Model
-	keys bindings
+	ctx    *appContext
+	list   list.Model
+	keys   bindings
+	saving bool
+	err    error
 }
 
 func newProfileScreen(ctx *appContext) *profileScreen {
-	menu := buildProfileMenu(ctx.tr, ctx.width, max(1, ctx.height-5))
-	for i, profile := range portfolio.Profiles {
-		if profile == ctx.profile {
-			menu.Select(i)
-			break
-		}
-	}
-	return &profileScreen{
+	screen := &profileScreen{
 		ctx:  ctx,
-		list: menu,
+		list: buildProfileMenu(ctx.tr, ctx.width, max(1, ctx.height-5)),
 		keys: newBindings(ctx.tr),
 	}
+	screen.setProfile(ctx.profile)
+	return screen
 }
 
 func (s *profileScreen) Init() tea.Cmd { return nil }
 
+func (s *profileScreen) setProfile(profile portfolio.Profile) {
+	s.saving = false
+	s.err = nil
+	profile = portfolio.NormalizeProfile(profile)
+	for i, candidate := range portfolio.Profiles {
+		if candidate == profile {
+			s.list.Select(i)
+			return
+		}
+	}
+}
+
 func (s *profileScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	switch msg := msg.(type) {
+	case profileUpdatedMsg:
+		s.saving = false
+		if msg.err != nil {
+			s.err = msg.err
+			return s, nil
+		}
+		return s, navigateTo(screenMainMenu)
 	case tea.WindowSizeMsg:
 		s.list.SetSize(msg.Width, max(1, msg.Height-5))
 		return s, nil
@@ -71,9 +87,16 @@ func (s *profileScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		case key.Matches(msg, s.keys.Back):
 			return s, navigateTo(screenMainMenu)
 		case key.Matches(msg, s.keys.Select):
+			if s.saving {
+				return s, nil
+			}
 			if item, ok := s.list.SelectedItem().(profileOption); ok {
-				s.ctx.profile = item.profile
-				return s, navigateTo(screenMainMenu)
+				if item.profile == portfolio.NormalizeProfile(s.ctx.profile) {
+					return s, navigateTo(screenMainMenu)
+				}
+				s.saving = true
+				s.err = nil
+				return s, updateProfile(s.ctx.apiURL, s.ctx.user.ID, item.profile)
 			}
 			return s, nil
 		}
@@ -89,6 +112,14 @@ func (s *profileScreen) View() string {
 	b.WriteString(headerProfile(s.ctx.tr))
 	b.WriteString(s.list.View())
 	b.WriteString("\n")
+	switch {
+	case s.saving:
+		b.WriteString(s.ctx.tr.T(i18n.ProfileSaving))
+		b.WriteString("\n")
+	case s.err != nil:
+		b.WriteString(errorStyle.Render(s.err.Error()))
+		b.WriteString("\n")
+	}
 	return b.String()
 }
 

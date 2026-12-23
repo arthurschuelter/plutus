@@ -73,8 +73,17 @@ type symbolsMsg struct {
 	err     error
 }
 
+type profileUpdatedMsg struct {
+	user portfolio.User
+	err  error
+}
+
 type usersResponse struct {
 	Users []portfolio.User `json:"users"`
+}
+
+type userResponse struct {
+	User portfolio.User `json:"user"`
 }
 
 type usersMsg struct {
@@ -164,6 +173,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.ctx.assets = msg.assets
 		}
 		return m, m.broadcast(msg)
+	case profileUpdatedMsg:
+		if msg.err == nil {
+			profile := portfolio.NormalizeProfile(msg.user.Profile)
+			msg.user.Profile = profile
+			m.ctx.user = msg.user
+			m.ctx.profile = profile
+			for i := range m.ctx.users {
+				if m.ctx.users[i].ID == msg.user.ID {
+					m.ctx.users[i] = msg.user
+					break
+				}
+			}
+		}
+		return m, m.broadcast(msg)
 	case usersMsg:
 		m.finishFetch(msg.err)
 		if msg.err == nil {
@@ -212,6 +235,9 @@ func (m *Model) navigate(msg navigateMsg) {
 		if setter, ok := target.(assetSetter); ok {
 			setter.setAsset(msg.asset)
 		}
+	}
+	if setter, ok := target.(profileSetter); ok {
+		setter.setProfile(m.ctx.profile)
 	}
 	m.screen = msg.to
 }

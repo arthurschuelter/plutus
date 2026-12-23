@@ -14,13 +14,21 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+type profileUpdate struct {
+	userID  string
+	profile portfolio.Profile
+}
+
 type apiStub struct {
-	assets   int
-	symbols  int
-	luiza    int
-	updates  []portfolio.AssetUpdate
-	holdings []portfolio.Asset
-	prices   map[string]float64
+	assets            int
+	symbols           int
+	luiza             int
+	updates           []portfolio.AssetUpdate
+	profileUpdates    []profileUpdate
+	profiles          map[string]portfolio.Profile
+	failProfileUpdate bool
+	holdings          []portfolio.Asset
+	prices            map[string]float64
 }
 
 func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
@@ -32,15 +40,43 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 			{Symbol: "HGLG11", Label: "HGLG11", Quantity: 5, TotalCost: 500, AverageCost: 100, Class: portfolio.ClassFII},
 			{Symbol: "CDB Demo", Label: "CDB Demo", Quantity: 1, TotalCost: 1000, AverageCost: 1000, Class: portfolio.ClassFix},
 		},
+		profiles: map[string]portfolio.Profile{
+			"arthur": portfolio.ProfileBalanced,
+			"luiza":  portfolio.ProfileAggressive,
+		},
 		prices: map[string]float64{"PETR4": 12},
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /users", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprint(w, `{"users":[
-			{"id":"arthur","name":"Arthur"},
-			{"id":"luiza","name":"Luiza"}
-		]}`)
+		_ = json.NewEncoder(w).Encode(usersResponse{Users: []portfolio.User{
+			{ID: "arthur", Name: "Arthur", Profile: stub.profiles["arthur"]},
+			{ID: "luiza", Name: "Luiza", Profile: stub.profiles["luiza"]},
+		}})
+	})
+	mux.HandleFunc("PATCH /users", func(w http.ResponseWriter, r *http.Request) {
+		if stub.failProfileUpdate {
+			http.Error(w, "boom", http.StatusInternalServerError)
+			return
+		}
+		var update struct {
+			Profile portfolio.Profile `json:"profile"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&update); err != nil {
+			http.Error(w, "invalid body", http.StatusBadRequest)
+			return
+		}
+		userID := r.URL.Query().Get("user")
+		stub.profileUpdates = append(stub.profileUpdates, profileUpdate{userID: userID, profile: update.Profile})
+		stub.profiles[userID] = update.Profile
+		name := "Arthur"
+		if userID == "luiza" {
+			name = "Luiza"
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(userResponse{User: portfolio.User{
+			ID: userID, Name: name, Profile: update.Profile,
+		}})
 	})
 	mux.HandleFunc("GET /assets", func(w http.ResponseWriter, r *http.Request) {
 		stub.assets++
@@ -388,7 +424,7 @@ func TestQuit(t *testing.T) {
 }
 
 func TestProfileSelectionAndSwitch(t *testing.T) {
-	model, _ := newMainMenuModel(t)
+	model, stub := newMainMenuModel(t)
 
 	if got := model.View(); !strings.Contains(got, "Profile: Balanced") {
 		t.Fatalf("expected balanced profile by default:\n%s", got)
@@ -411,6 +447,18 @@ func TestProfileSelectionAndSwitch(t *testing.T) {
 	if got := model.View(); !strings.Contains(got, "Profile: Conservative") {
 		t.Fatalf("expected conservative profile on menu:\n%s", got)
 	}
+	if len(stub.profileUpdates) != 1 {
+		t.Fatalf("profile updates = %+v", stub.profileUpdates)
+	}
+	if update := stub.profileUpdates[0]; update.userID != "arthur" || update.profile != portfolio.ProfileConservative {
+		t.Fatalf("profile update = %+v", update)
+	}
+
+	// Reopening the profile screen highlights the persisted profile.
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if got := model.View(); !strings.Contains(got, "> Conservative") {
+		t.Fatalf("expected conservative selected:\n%s", got)
+	}
 }
 
 func TestUserSelectionAndSwitch(t *testing.T) {
@@ -418,6 +466,9 @@ func TestUserSelectionAndSwitch(t *testing.T) {
 
 	if got := model.View(); !strings.Contains(got, "User: Arthur") {
 		t.Fatalf("expected Arthur on menu:\n%s", got)
+	}
+	if got := model.View(); !strings.Contains(got, "Profile: Balanced") {
+		t.Fatalf("expected Arthur's balanced profile on menu:\n%s", got)
 	}
 
 	// Menu -> switch user (third menu row).
@@ -428,12 +479,18 @@ func TestUserSelectionAndSwitch(t *testing.T) {
 	if got := model.View(); !strings.Contains(got, "Choose a user") {
 		t.Fatalf("expected user screen from menu:\n%s", got)
 	}
+	if got := model.View(); !strings.Contains(got, "Arthur (Balanced)") || !strings.Contains(got, "Luiza (Aggressive)") {
+		t.Fatalf("expected profiles linked to users:\n%s", got)
+	}
 
 	// Arthur is selected by default; move to Luiza.
 	model = press(t, model, keyRune('j'))
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
 	if got := model.View(); !strings.Contains(got, "User: Luiza") {
 		t.Fatalf("expected Luiza on menu:\n%s", got)
+	}
+	if got := model.View(); !strings.Contains(got, "Profile: Aggressive") {
+		t.Fatalf("expected Luiza's aggressive profile on menu:\n%s", got)
 	}
 	if stub.assets != 2 || stub.luiza != 1 {
 		t.Fatalf("API hits: assets=%d luiza=%d, want 2 and 1", stub.assets, stub.luiza)
@@ -446,5 +503,23 @@ func TestUserSelectionAndSwitch(t *testing.T) {
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
 	if got := model.View(); !strings.Contains(got, "No assets to display.") {
 		t.Fatalf("expected empty allocation for Luiza:\n%s", got)
+	}
+}
+
+func TestProfileUpdateFailureKeepsProfile(t *testing.T) {
+	model, stub := newMainMenuModel(t)
+
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // profile screen
+	stub.failProfileUpdate = true
+	model = press(t, model, keyRune('k'))
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+
+	if got := model.View(); !strings.Contains(got, "Choose an investor profile") || !strings.Contains(got, "update profile") {
+		t.Fatalf("expected profile screen with error:\n%s", got)
+	}
+	if got := model.View(); strings.Contains(got, "Profile: Conservative") {
+		t.Fatalf("profile should not change on failure:\n%s", got)
 	}
 }

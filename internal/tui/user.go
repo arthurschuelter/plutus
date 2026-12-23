@@ -13,12 +13,13 @@ import (
 )
 
 type userOption struct {
-	user portfolio.User
+	user    portfolio.User
+	profile string
 }
 
 func (o userOption) FilterValue() string { return o.user.Name }
 func (o userOption) Title() string       { return o.user.Name }
-func (o userOption) Description() string { return "" }
+func (o userOption) Description() string { return o.profile }
 
 type userScreen struct {
 	ctx  *appContext
@@ -52,7 +53,7 @@ func (s *userScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		s.list.SetSize(msg.Width, max(1, msg.Height-5))
 		return s, nil
-	case usersMsg:
+	case usersMsg, profileUpdatedMsg:
 		s.rebuildList()
 		return s, nil
 	case tea.KeyMsg:
@@ -67,6 +68,7 @@ func (s *userScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		case key.Matches(msg, s.keys.Select):
 			if item, ok := s.list.SelectedItem().(userOption); ok {
 				s.ctx.user = item.user
+				s.ctx.profile = portfolio.NormalizeProfile(item.user.Profile)
 				s.ctx.assets = nil
 				s.ctx.loading = true
 				s.ctx.err = nil
@@ -126,11 +128,15 @@ func (userDelegate) Render(w io.Writer, m list.Model, index int, item list.Item)
 	if !ok {
 		return
 	}
+	label := option.user.Name
+	if option.profile != "" {
+		label += " (" + option.profile + ")"
+	}
 	if index == m.Index() {
-		_, _ = fmt.Fprint(w, menuSelectedStyle.Render("> "+option.user.Name))
+		_, _ = fmt.Fprint(w, menuSelectedStyle.Render("> "+label))
 		return
 	}
-	_, _ = fmt.Fprint(w, menuItemStyle.Render(option.user.Name))
+	_, _ = fmt.Fprint(w, menuItemStyle.Render(label))
 }
 
 func (userDelegate) Height() int                             { return 1 }
@@ -140,7 +146,10 @@ func (userDelegate) Update(_ tea.Msg, _ *list.Model) tea.Cmd { return nil }
 func buildUserMenu(users []portfolio.User, tr *i18n.Translator, width, height int) list.Model {
 	items := make([]list.Item, 0, len(users))
 	for _, user := range users {
-		items = append(items, userOption{user: user})
+		items = append(items, userOption{
+			user:    user,
+			profile: profileLabel(tr, portfolio.NormalizeProfile(user.Profile)),
+		})
 	}
 
 	menu := list.New(items, userDelegate{}, width, height)

@@ -1,6 +1,10 @@
 package tui
 
-import tea "github.com/charmbracelet/bubbletea"
+import (
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/arthurschuelter/plutus/internal/portfolio"
+)
 
 type screenID int
 
@@ -40,6 +44,11 @@ type groupSetter interface {
 // assetSetter is implemented by screens that edit a specific asset.
 type assetSetter interface {
 	setAsset(asset Asset)
+}
+
+// profileSetter is implemented by screens that display the active profile.
+type profileSetter interface {
+	setProfile(profile portfolio.Profile)
 }
 
 func navigateTo(to screenID) tea.Cmd {
