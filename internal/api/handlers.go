@@ -16,6 +16,7 @@ type Store interface {
 	Symbols(ctx context.Context) ([]cache.Symbol, error)
 	Assets(ctx context.Context, userID string) ([]portfolio.Asset, error)
 	Users(ctx context.Context) ([]portfolio.User, error)
+	UpdateUserProfile(ctx context.Context, userID string, profile portfolio.Profile) (portfolio.User, error)
 	UpdateAsset(ctx context.Context, userID string, update portfolio.AssetUpdate) ([]portfolio.Asset, error)
 }
 
@@ -26,5 +27,6 @@ func NewHandler(store Store) http.Handler {
 	mux.Handle("GET /assets", assetshandler.New(store))
 	mux.Handle("PATCH /assets", assetshandler.NewEdit(store))
 	mux.Handle("GET /users", usershandler.New(store))
+	mux.Handle("PATCH /users", usershandler.NewEdit(store))
 	return mux
 }

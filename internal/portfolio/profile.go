@@ -1,5 +1,7 @@
 package portfolio
 
+import "errors"
+
 // Profile identifies an investor profile used to define allocation targets.
 type Profile string
 
@@ -14,6 +16,29 @@ var Profiles = []Profile{
 	ProfileConservative,
 	ProfileBalanced,
 	ProfileAggressive,
+}
+
+// ErrInvalidProfile indicates that a profile is not one of the supported
+// investor profiles.
+var ErrInvalidProfile = errors.New("invalid profile")
+
+// ValidProfile reports whether profile is a supported investor profile.
+func ValidProfile(profile Profile) bool {
+	for _, candidate := range Profiles {
+		if profile == candidate {
+			return true
+		}
+	}
+	return false
+}
+
+// NormalizeProfile returns profile when supported, otherwise the balanced
+// profile.
+func NormalizeProfile(profile Profile) Profile {
+	if ValidProfile(profile) {
+		return profile
+	}
+	return ProfileBalanced
 }
 
 // AllocationGroup identifies a top-level portfolio allocation group.

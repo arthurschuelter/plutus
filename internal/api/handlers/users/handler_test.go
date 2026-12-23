@@ -22,8 +22,8 @@ func (f fakeStore) Users(context.Context) ([]portfolio.User, error) {
 
 func TestHandler(t *testing.T) {
 	users := []portfolio.User{
-		{ID: "1", Name: "arthur@example.com"},
-		{ID: "2", Name: "luiza@example.com"},
+		{ID: "1", Name: "arthur@example.com", Profile: portfolio.ProfileBalanced},
+		{ID: "2", Name: "luiza@example.com", Profile: portfolio.ProfileAggressive},
 	}
 
 	rec := httptest.NewRecorder()
@@ -39,7 +39,8 @@ func TestHandler(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if len(got.Users) != 2 || got.Users[0].ID != "1" || got.Users[1].Name != "luiza@example.com" {
+	if len(got.Users) != 2 || got.Users[0].ID != "1" || got.Users[1].Name != "luiza@example.com" ||
+		got.Users[0].Profile != portfolio.ProfileBalanced || got.Users[1].Profile != portfolio.ProfileAggressive {
 		t.Fatalf("users = %+v", got.Users)
 	}
 }

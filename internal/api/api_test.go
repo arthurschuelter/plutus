@@ -25,6 +25,19 @@ func (f fakeStore) Users(context.Context) ([]portfolio.User, error) {
 	return f.users, nil
 }
 
+func (f fakeStore) UpdateUserProfile(_ context.Context, userID string, profile portfolio.Profile) (portfolio.User, error) {
+	if userID == "" {
+		userID = "1"
+	}
+	for _, user := range f.users {
+		if user.ID == userID {
+			user.Profile = profile
+			return user, nil
+		}
+	}
+	return portfolio.User{}, portfolio.ErrUserNotFound
+}
+
 func (f fakeStore) Assets(_ context.Context, userID string) ([]portfolio.Asset, error) {
 	if userID == "" {
 		userID = "1"
@@ -80,5 +93,12 @@ func TestRoutes(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Errorf("PATCH /assets status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPatch, "/users?user=1", strings.NewReader(`{"profile":"conservative"}`))
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Errorf("PATCH /users status = %d, want %d", rec.Code, http.StatusOK)
 	}
 }

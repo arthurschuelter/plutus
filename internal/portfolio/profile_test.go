@@ -2,6 +2,23 @@ package portfolio
 
 import "testing"
 
+func TestValidProfile(t *testing.T) {
+	for _, profile := range Profiles {
+		if !ValidProfile(profile) {
+			t.Errorf("ValidProfile(%q) = false, want true", profile)
+		}
+		if got := NormalizeProfile(profile); got != profile {
+			t.Errorf("NormalizeProfile(%q) = %q", profile, got)
+		}
+	}
+	if ValidProfile(Profile("unknown")) {
+		t.Error("ValidProfile(unknown) = true, want false")
+	}
+	if got := NormalizeProfile(Profile("unknown")); got != ProfileBalanced {
+		t.Errorf("NormalizeProfile(unknown) = %q, want %q", got, ProfileBalanced)
+	}
+}
+
 func TestProfileTargetsSumTo100(t *testing.T) {
 	groups := []AllocationGroup{
 		AllocationGroupStocks,
