@@ -14,8 +14,9 @@ import (
 
 // UpdateAsset applies update to a single holding and returns the user's
 // updated portfolio assets. Variable income holdings record buy/sell
-// transactions. Fixed income holdings update their latest price or record a
-// cost-basis adjustment for average price changes.
+// transactions. Fixed income holdings update their latest price, record a
+// cost-basis adjustment for average price changes, or are liquidated by
+// selling the entire position.
 func (s *Store) UpdateAsset(ctx context.Context, userID string, update portfolio.AssetUpdate) ([]portfolio.Asset, error) {
 	uid, err := s.resolveUserID(ctx, userID)
 	if err != nil {
@@ -32,17 +33,21 @@ func (s *Store) UpdateAsset(ctx context.Context, userID string, update portfolio
 	}
 
 	hasQuantity := update.Quantity != nil
+	hasTotalCost := update.TotalCost != nil
 	hasPrice := update.Price != nil
 	hasAveragePrice := update.AveragePrice != nil
+	hasLiquidate := update.Liquidate
 	fixed := isFixedIncome(asset.Class)
 	switch {
-	case !hasQuantity && !hasPrice && !hasAveragePrice:
+	case !hasQuantity && !hasTotalCost && !hasPrice && !hasAveragePrice && !hasLiquidate:
 		return nil, portfolio.ErrInvalidAssetUpdate
-	case hasQuantity && (hasPrice || hasAveragePrice):
+	case hasLiquidate && (hasQuantity || hasTotalCost || hasPrice || hasAveragePrice):
 		return nil, portfolio.ErrInvalidAssetUpdate
-	case hasQuantity && fixed:
+	case hasLiquidate && !fixed:
 		return nil, portfolio.ErrInvalidAssetUpdate
-	case !hasQuantity && !fixed:
+	case fixed && !hasLiquidate && (hasQuantity || hasTotalCost || (!hasPrice && !hasAveragePrice)):
+		return nil, portfolio.ErrInvalidAssetUpdate
+	case !fixed && (hasPrice || hasAveragePrice || (!hasQuantity && !hasTotalCost)):
 		return nil, portfolio.ErrInvalidAssetUpdate
 	}
 
@@ -51,12 +56,28 @@ func (s *Store) UpdateAsset(ctx context.Context, userID string, update portfolio
 		return nil, err
 	}
 
+	if hasLiquidate {
+		price, err := s.latestPrice(ctx, assetID, asset)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := s.db.ExecContext(ctx, `
+			INSERT INTO transactions (portfolio_id, asset_id, type, quantity, price, fee, executed_at)
+			VALUES ($1, $2, 'sell', $3, $4, 0, $5)`,
+			portfolioID, assetID, -float64(asset.Quantity), price, time.Now(),
+		); err != nil {
+			return nil, fmt.Errorf("insert liquidation: %w", err)
+		}
+	}
+
+	quantityChanged := false
 	if hasQuantity {
 		if *update.Quantity < 0 {
 			return nil, portfolio.ErrInvalidAssetUpdate
 		}
 		delta := *update.Quantity - asset.Quantity
 		if delta != 0 {
+			quantityChanged = true
 			price, err := s.latestPrice(ctx, assetID, asset)
 			if err != nil {
 				return nil, err
@@ -71,6 +92,36 @@ func (s *Store) UpdateAsset(ctx context.Context, userID string, update portfolio
 				portfolioID, assetID, txType, float64(delta), price, time.Now(),
 			); err != nil {
 				return nil, fmt.Errorf("insert transaction: %w", err)
+			}
+		}
+	}
+
+	if hasTotalCost {
+		if *update.TotalCost < 0 {
+			return nil, portfolio.ErrInvalidAssetUpdate
+		}
+		currentCost := asset.TotalCost
+		if quantityChanged {
+			updated, err := s.Assets(ctx, userID)
+			if err != nil {
+				return nil, err
+			}
+			if current, ok := findAsset(updated, update.Symbol); ok {
+				currentCost = current.TotalCost
+			} else if *update.TotalCost == 0 {
+				currentCost = 0
+			} else {
+				return nil, portfolio.ErrInvalidAssetUpdate
+			}
+		}
+		delta := *update.TotalCost - currentCost
+		if math.Abs(delta) >= 0.0001 {
+			if _, err := s.db.ExecContext(ctx, `
+				INSERT INTO transactions (portfolio_id, asset_id, type, quantity, price, amount, fee, executed_at)
+				VALUES ($1, $2, 'adjust', 0, 0, $3, 0, $4)`,
+				portfolioID, assetID, delta, time.Now(),
+			); err != nil {
+				return nil, fmt.Errorf("insert cost adjustment: %w", err)
 			}
 		}
 	}

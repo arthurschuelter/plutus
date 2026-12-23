@@ -25,16 +25,18 @@ const (
 )
 
 type editAssetScreen struct {
-	ctx         *appContext
-	keys        bindings
-	asset       Asset
-	input       textinput.Model
-	avgInput    textinput.Model
-	focus       int
-	pristine    bool
-	avgPristine bool
-	saving      bool
-	err         error
+	ctx              *appContext
+	keys             bindings
+	asset            Asset
+	input            textinput.Model
+	avgInput         textinput.Model
+	focus            int
+	pristine         bool
+	avgPristine      bool
+	initialCost      float64
+	saving           bool
+	liquidateConfirm bool
+	err              error
 }
 
 func newEditAssetScreen(ctx *appContext) *editAssetScreen {
@@ -60,6 +62,7 @@ func (s *editAssetScreen) Init() tea.Cmd { return nil }
 func (s *editAssetScreen) setAsset(asset Asset) {
 	s.asset = asset
 	s.saving = false
+	s.liquidateConfirm = false
 	s.err = nil
 	s.focus = 0
 	s.pristine = true
@@ -73,7 +76,11 @@ func (s *editAssetScreen) setAsset(asset Asset) {
 		s.avgInput.CursorEnd()
 	} else {
 		s.input.SetValue(strconv.Itoa(asset.Quantity))
+		formatted := fmt.Sprintf("%.2f", asset.TotalCost)
+		s.avgInput.SetValue(formatted)
+		s.initialCost, _ = strconv.ParseFloat(formatted, 64)
 		s.input.CursorEnd()
+		s.avgInput.CursorEnd()
 	}
 	_ = s.input.Focus()
 }
@@ -83,6 +90,7 @@ func (s *editAssetScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	case assetUpdatedMsg:
 		if msg.err != nil {
 			s.saving = false
+			s.liquidateConfirm = false
 			s.err = msg.err
 			s.focusInput()
 			return s, nil
@@ -91,6 +99,26 @@ func (s *editAssetScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		return s, nil
 	case tea.KeyMsg:
+		if s.liquidateConfirm {
+			switch msg.String() {
+			case "ctrl+c":
+				return s, tea.Quit
+			case "esc":
+				s.liquidateConfirm = false
+				return s, nil
+			case "enter":
+				if s.saving {
+					return s, nil
+				}
+				s.err = nil
+				s.saving = true
+				s.liquidateConfirm = false
+				s.input.Blur()
+				s.avgInput.Blur()
+				return s, updateAsset(s.ctx.apiURL, s.ctx.user.ID, s.buildLiquidateUpdate())
+			}
+			return s, nil
+		}
 		switch msg.String() {
 		case "esc":
 			return s, navigateTo(screenStocks)
@@ -126,6 +154,14 @@ func (s *editAssetScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		case "ctrl+u":
 			s.clearFocused()
 			return s, nil
+		case "l":
+			if isFixedIncome(s.asset.Class) {
+				if !s.saving {
+					s.err = nil
+					s.liquidateConfirm = true
+				}
+				return s, nil
+			}
 		}
 		if s.isPristine() && msg.Type == tea.KeyRunes && len(msg.Runes) > 0 {
 			text := numericRunes(string(msg.Runes))
@@ -200,7 +236,7 @@ func (s *editAssetScreen) focusInput() {
 }
 
 func (s *editAssetScreen) toggleFocus() {
-	if !isFixedIncome(s.asset.Class) || s.saving {
+	if s.saving {
 		return
 	}
 	s.input.Blur()
@@ -247,6 +283,20 @@ func (s *editAssetScreen) step(direction int) {
 		return
 	}
 
+	if s.focus == 1 {
+		current, ok := parseEditValue(s.avgInput.Value())
+		if !ok {
+			current = s.asset.TotalCost
+		}
+		next := current + float64(direction)*editValueStep
+		if next < 0 {
+			next = 0
+		}
+		s.avgInput.SetValue(fmt.Sprintf("%.2f", next))
+		s.avgInput.CursorEnd()
+		return
+	}
+
 	current, ok := parseEditQuantity(s.input.Value())
 	if !ok {
 		current = s.asset.Quantity
@@ -259,11 +309,20 @@ func (s *editAssetScreen) step(direction int) {
 	s.input.CursorEnd()
 }
 
-func (s *editAssetScreen) buildUpdate() (portfolio.AssetUpdate, bool) {
+func (s *editAssetScreen) symbol() string {
 	symbol := strings.TrimSpace(s.asset.Symbol)
 	if symbol == "" {
 		symbol = strings.TrimSpace(s.asset.Label)
 	}
+	return symbol
+}
+
+func (s *editAssetScreen) buildLiquidateUpdate() portfolio.AssetUpdate {
+	return portfolio.AssetUpdate{Symbol: s.symbol(), Liquidate: true}
+}
+
+func (s *editAssetScreen) buildUpdate() (portfolio.AssetUpdate, bool) {
+	symbol := s.symbol()
 	if isFixedIncome(s.asset.Class) {
 		price, ok := parseEditValue(s.input.Value())
 		if !ok {
@@ -282,7 +341,16 @@ func (s *editAssetScreen) buildUpdate() (portfolio.AssetUpdate, bool) {
 		s.err = errors.New(s.ctx.tr.T(i18n.EditAssetInvalidQuantity))
 		return portfolio.AssetUpdate{}, false
 	}
-	return portfolio.AssetUpdate{Symbol: symbol, Quantity: &quantity}, true
+	totalCost, ok := parseEditValue(s.avgInput.Value())
+	if !ok {
+		s.err = errors.New(s.ctx.tr.T(i18n.EditAssetInvalidInvestedValue))
+		return portfolio.AssetUpdate{}, false
+	}
+	update := portfolio.AssetUpdate{Symbol: symbol, Quantity: &quantity}
+	if math.Abs(totalCost-s.initialCost) >= 0.005 {
+		update.TotalCost = &totalCost
+	}
+	return update, true
 }
 
 func (s *editAssetScreen) View() string {
@@ -299,13 +367,20 @@ func (s *editAssetScreen) View() string {
 		b.WriteString("\n")
 	} else {
 		fmt.Fprintf(&b, "%s: %d\n\n", s.ctx.tr.T(i18n.EditAssetCurrentQuantity), s.asset.Quantity)
-		b.WriteString(s.renderField(s.ctx.tr.T(i18n.EditAssetQuantity), s.input.View(), true))
+		b.WriteString(s.renderField(s.ctx.tr.T(i18n.EditAssetQuantity), s.input.View(), s.focus == 0))
+		b.WriteString("\n")
+		b.WriteString(s.renderField(s.ctx.tr.T(i18n.EditAssetInvestedValue), s.avgInput.View(), s.focus == 1))
 		b.WriteString("\n")
 	}
 
 	switch {
 	case s.saving:
 		b.WriteString(s.ctx.tr.T(i18n.EditAssetSaving))
+		b.WriteString("\n")
+	case s.liquidateConfirm:
+		b.WriteString(errorStyle.Render(s.ctx.tr.T(i18n.EditAssetLiquidatePrompt)))
+		b.WriteString("\n")
+		b.WriteString(subtitleStyle.Render(s.ctx.tr.T(i18n.EditAssetLiquidateHint)))
 		b.WriteString("\n")
 	case s.err != nil:
 		b.WriteString(errorStyle.Render(s.err.Error()))
@@ -324,19 +399,30 @@ func (s *editAssetScreen) renderField(label, value string, focused bool) string 
 
 func (s *editAssetScreen) ShortHelp() []key.Binding {
 	tr := s.ctx.tr
-	bindings := make([]key.Binding, 0, 5)
-	if isFixedIncome(s.asset.Class) {
-		bindings = append(bindings, key.NewBinding(
-			key.WithKeys("tab", "shift+tab"),
-			key.WithHelp("tab", tr.T(i18n.KeysSwitch)),
-		))
+	if s.liquidateConfirm {
+		return []key.Binding{
+			key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", tr.T(i18n.KeysConfirm))),
+			key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", tr.T(i18n.KeysCancel))),
+			s.keys.Quit,
+		}
 	}
+	bindings := make([]key.Binding, 0, 6)
+	bindings = append(bindings, key.NewBinding(
+		key.WithKeys("tab", "shift+tab"),
+		key.WithHelp("tab", tr.T(i18n.KeysSwitch)),
+	))
 	bindings = append(bindings,
 		key.NewBinding(key.WithKeys("up", "+"), key.WithHelp("↑/+", tr.T(i18n.KeysIncrease))),
 		key.NewBinding(key.WithKeys("down", "-"), key.WithHelp("↓/-", tr.T(i18n.KeysDecrease))),
 		key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", tr.T(i18n.KeysSave))),
-		s.keys.Back,
 	)
+	if isFixedIncome(s.asset.Class) {
+		bindings = append(bindings, key.NewBinding(
+			key.WithKeys("l"),
+			key.WithHelp("l", tr.T(i18n.KeysLiquidate)),
+		))
+	}
+	bindings = append(bindings, s.keys.Back)
 	return bindings
 }
 

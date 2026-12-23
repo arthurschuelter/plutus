@@ -35,14 +35,17 @@ var ErrAssetNotFound = errors.New("asset not found")
 // ErrInvalidAssetUpdate indicates an update is not valid for the asset class.
 var ErrInvalidAssetUpdate = errors.New("invalid asset update")
 
-// AssetUpdate describes a change to a single holding. Quantity applies to
-// variable income holdings, while Price and AveragePrice apply to fixed
-// income holdings.
+// AssetUpdate describes a change to a single holding. Quantity and TotalCost
+// apply to variable income holdings, while Price and AveragePrice apply to
+// fixed income holdings. Liquidate removes a fixed income holding from the
+// portfolio.
 type AssetUpdate struct {
 	Symbol       string   `json:"symbol"`
 	Quantity     *int     `json:"quantity,omitempty"`
+	TotalCost    *float64 `json:"totalCost,omitempty"`
 	Price        *float64 `json:"price,omitempty"`
 	AveragePrice *float64 `json:"averagePrice,omitempty"`
+	Liquidate    bool     `json:"liquidate,omitempty"`
 }
 
 // Name returns the display name for the asset.

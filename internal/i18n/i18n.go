@@ -19,195 +19,216 @@ const (
 type Key string
 
 const (
-	MainMenuSubtitle             Key = "main_menu.subtitle"
-	StocksName                   Key = "stocks.name"
-	MainMenuQuit                 Key = "main_menu.quit"
-	StocksSubtitle               Key = "stocks.subtitle"
-	StocksColumnAsset            Key = "stocks.column.asset"
-	StocksColumnClass            Key = "stocks.column.class"
-	StocksColumnQty              Key = "stocks.column.qty"
-	StocksColumnAvgPrice         Key = "stocks.column.avg_price"
-	StocksColumnPrice            Key = "stocks.column.price"
-	StocksColumnVariation        Key = "stocks.column.variation"
-	StocksLoading                Key = "stocks.loading"
-	StocksEmpty                  Key = "stocks.empty"
-	StocksTotal                  Key = "stocks.total"
-	StocksFixedIncome            Key = "stocks.fixed_income"
-	AllocationName               Key = "allocation.name"
-	AllocationSubtitle           Key = "allocation.subtitle"
-	AllocationTotal              Key = "allocation.total"
-	AllocationTarget             Key = "allocation.target"
-	UserSubtitle                 Key = "user.subtitle"
-	UserName                     Key = "user.name"
-	UsersLoading                 Key = "user.loading"
-	UsersEmpty                   Key = "user.empty"
-	ProfileSubtitle              Key = "profile.subtitle"
-	ProfileName                  Key = "profile.name"
-	ProfileSaving                Key = "profile.saving"
-	MainMenuUser                 Key = "main_menu.user"
-	ProfileConservative          Key = "profile.conservative"
-	ProfileBalanced              Key = "profile.balanced"
-	ProfileAggressive            Key = "profile.aggressive"
-	MainMenuProfile              Key = "main_menu.profile"
-	AllocationDetailSubtitle     Key = "allocation.detail.subtitle"
-	AllocationColumnValue        Key = "allocation.column.value"
-	AllocationColumnShare        Key = "allocation.column.share"
-	AllocationEmpty              Key = "allocation.empty"
-	AllocationGroupStocks        Key = "allocation.group.stocks"
-	AllocationGroupFIIs          Key = "allocation.group.fiis"
-	AllocationGroupFixedIncome   Key = "allocation.group.fixed_income"
-	AllocationGroupInternational Key = "allocation.group.international"
-	AllocationGroupETFs          Key = "allocation.group.etfs"
-	AllocationGroupCrypto        Key = "allocation.group.crypto"
-	AllocationGroupOther         Key = "allocation.group.other"
-	KeysUp                       Key = "keys.up"
-	KeysDown                     Key = "keys.down"
-	KeysOpen                     Key = "keys.open"
-	KeysQuit                     Key = "keys.quit"
-	KeysBack                     Key = "keys.back"
-	KeysReload                   Key = "keys.reload"
-	KeysEdit                     Key = "keys.edit"
-	KeysSave                     Key = "keys.save"
-	KeysIncrease                 Key = "keys.increase"
-	KeysDecrease                 Key = "keys.decrease"
-	KeysSwitch                   Key = "keys.switch"
-	EditAssetSubtitle            Key = "edit_asset.subtitle"
-	EditAssetCurrentQuantity     Key = "edit_asset.current_quantity"
-	EditAssetQuantity            Key = "edit_asset.quantity"
-	EditAssetPrice               Key = "edit_asset.price"
-	EditAssetAveragePrice        Key = "edit_asset.average_price"
-	EditAssetSaving              Key = "edit_asset.saving"
-	EditAssetInvalidQuantity     Key = "edit_asset.invalid_quantity"
-	EditAssetInvalidPrice        Key = "edit_asset.invalid_price"
-	EditAssetInvalidAveragePrice Key = "edit_asset.invalid_average_price"
+	MainMenuSubtitle              Key = "main_menu.subtitle"
+	StocksName                    Key = "stocks.name"
+	MainMenuQuit                  Key = "main_menu.quit"
+	StocksSubtitle                Key = "stocks.subtitle"
+	StocksColumnAsset             Key = "stocks.column.asset"
+	StocksColumnClass             Key = "stocks.column.class"
+	StocksColumnQty               Key = "stocks.column.qty"
+	StocksColumnAvgPrice          Key = "stocks.column.avg_price"
+	StocksColumnPrice             Key = "stocks.column.price"
+	StocksColumnVariation         Key = "stocks.column.variation"
+	StocksLoading                 Key = "stocks.loading"
+	StocksEmpty                   Key = "stocks.empty"
+	StocksTotal                   Key = "stocks.total"
+	StocksFixedIncome             Key = "stocks.fixed_income"
+	AllocationName                Key = "allocation.name"
+	AllocationSubtitle            Key = "allocation.subtitle"
+	AllocationTotal               Key = "allocation.total"
+	AllocationTarget              Key = "allocation.target"
+	UserSubtitle                  Key = "user.subtitle"
+	UserName                      Key = "user.name"
+	UsersLoading                  Key = "user.loading"
+	UsersEmpty                    Key = "user.empty"
+	ProfileSubtitle               Key = "profile.subtitle"
+	ProfileName                   Key = "profile.name"
+	ProfileSaving                 Key = "profile.saving"
+	MainMenuUser                  Key = "main_menu.user"
+	ProfileConservative           Key = "profile.conservative"
+	ProfileBalanced               Key = "profile.balanced"
+	ProfileAggressive             Key = "profile.aggressive"
+	MainMenuProfile               Key = "main_menu.profile"
+	AllocationDetailSubtitle      Key = "allocation.detail.subtitle"
+	AllocationColumnValue         Key = "allocation.column.value"
+	AllocationColumnShare         Key = "allocation.column.share"
+	AllocationEmpty               Key = "allocation.empty"
+	AllocationGroupStocks         Key = "allocation.group.stocks"
+	AllocationGroupFIIs           Key = "allocation.group.fiis"
+	AllocationGroupFixedIncome    Key = "allocation.group.fixed_income"
+	AllocationGroupInternational  Key = "allocation.group.international"
+	AllocationGroupETFs           Key = "allocation.group.etfs"
+	AllocationGroupCrypto         Key = "allocation.group.crypto"
+	AllocationGroupOther          Key = "allocation.group.other"
+	KeysUp                        Key = "keys.up"
+	KeysDown                      Key = "keys.down"
+	KeysOpen                      Key = "keys.open"
+	KeysQuit                      Key = "keys.quit"
+	KeysBack                      Key = "keys.back"
+	KeysReload                    Key = "keys.reload"
+	KeysEdit                      Key = "keys.edit"
+	KeysSave                      Key = "keys.save"
+	KeysIncrease                  Key = "keys.increase"
+	KeysDecrease                  Key = "keys.decrease"
+	KeysSwitch                    Key = "keys.switch"
+	KeysLiquidate                 Key = "keys.liquidate"
+	KeysConfirm                   Key = "keys.confirm"
+	KeysCancel                    Key = "keys.cancel"
+	EditAssetSubtitle             Key = "edit_asset.subtitle"
+	EditAssetCurrentQuantity      Key = "edit_asset.current_quantity"
+	EditAssetQuantity             Key = "edit_asset.quantity"
+	EditAssetPrice                Key = "edit_asset.price"
+	EditAssetAveragePrice         Key = "edit_asset.average_price"
+	EditAssetInvestedValue        Key = "edit_asset.invested_value"
+	EditAssetSaving               Key = "edit_asset.saving"
+	EditAssetInvalidQuantity      Key = "edit_asset.invalid_quantity"
+	EditAssetInvalidPrice         Key = "edit_asset.invalid_price"
+	EditAssetInvalidAveragePrice  Key = "edit_asset.invalid_average_price"
+	EditAssetInvalidInvestedValue Key = "edit_asset.invalid_invested_value"
+	EditAssetLiquidatePrompt      Key = "edit_asset.liquidate_prompt"
+	EditAssetLiquidateHint        Key = "edit_asset.liquidate_hint"
 )
 
 var messages = map[Locale]map[Key]string{
 	LocaleEN: {
-		MainMenuSubtitle:             "Portfolio navigator",
-		StocksName:                   "Stocks",
-		MainMenuQuit:                 "Quit",
-		StocksSubtitle:               "Listing all stocks",
-		StocksColumnAsset:            "Asset",
-		StocksColumnClass:            "Class",
-		StocksColumnQty:              "Qty",
-		StocksColumnAvgPrice:         "Avg Price",
-		StocksColumnPrice:            "Price",
-		StocksColumnVariation:        "Variation (R$ / %)",
-		StocksLoading:                "Loading symbols...",
-		StocksEmpty:                  "No assets to display.",
-		StocksTotal:                  "Total",
-		StocksFixedIncome:            "Fixed Income",
-		AllocationName:               "Allocation",
-		AllocationSubtitle:           "Portfolio allocation by class",
-		AllocationTotal:              "Total",
-		AllocationTarget:             "Target",
-		UserSubtitle:                 "Choose a user",
-		UserName:                     "User",
-		UsersLoading:                 "Loading users...",
-		UsersEmpty:                   "No users found.",
-		ProfileSubtitle:              "Choose an investor profile",
-		ProfileName:                  "Profile",
-		ProfileSaving:                "Saving...",
-		MainMenuUser:                 "Switch user",
-		ProfileConservative:          "Conservative",
-		ProfileBalanced:              "Balanced",
-		ProfileAggressive:            "Aggressive",
-		MainMenuProfile:              "Switch profile",
-		AllocationDetailSubtitle:     "Assets in group",
-		AllocationColumnValue:        "Value",
-		AllocationColumnShare:        "Share",
-		AllocationEmpty:              "No assets to display.",
-		AllocationGroupStocks:        "Stocks",
-		AllocationGroupFIIs:          "FIIs",
-		AllocationGroupFixedIncome:   "Fixed Income",
-		AllocationGroupInternational: "International",
-		AllocationGroupETFs:          "ETFs",
-		AllocationGroupCrypto:        "Crypto",
-		AllocationGroupOther:         "Other",
-		KeysUp:                       "up",
-		KeysDown:                     "down",
-		KeysOpen:                     "open",
-		KeysQuit:                     "quit",
-		KeysBack:                     "back",
-		KeysReload:                   "reload",
-		KeysEdit:                     "edit",
-		KeysSave:                     "save",
-		KeysIncrease:                 "increase",
-		KeysDecrease:                 "decrease",
-		KeysSwitch:                   "switch",
-		EditAssetSubtitle:            "Edit asset",
-		EditAssetCurrentQuantity:     "Current quantity",
-		EditAssetQuantity:            "Quantity",
-		EditAssetPrice:               "Price (R$)",
-		EditAssetAveragePrice:        "Avg Price (R$)",
-		EditAssetSaving:              "Saving...",
-		EditAssetInvalidQuantity:     "Invalid quantity",
-		EditAssetInvalidPrice:        "Invalid price",
-		EditAssetInvalidAveragePrice: "Invalid avg price",
+		MainMenuSubtitle:              "Portfolio navigator",
+		StocksName:                    "Stocks",
+		MainMenuQuit:                  "Quit",
+		StocksSubtitle:                "Listing all stocks",
+		StocksColumnAsset:             "Asset",
+		StocksColumnClass:             "Class",
+		StocksColumnQty:               "Qty",
+		StocksColumnAvgPrice:          "Avg Price",
+		StocksColumnPrice:             "Price",
+		StocksColumnVariation:         "Variation (R$ / %)",
+		StocksLoading:                 "Loading symbols...",
+		StocksEmpty:                   "No assets to display.",
+		StocksTotal:                   "Total",
+		StocksFixedIncome:             "Fixed Income",
+		AllocationName:                "Allocation",
+		AllocationSubtitle:            "Portfolio allocation by class",
+		AllocationTotal:               "Total",
+		AllocationTarget:              "Target",
+		UserSubtitle:                  "Choose a user",
+		UserName:                      "User",
+		UsersLoading:                  "Loading users...",
+		UsersEmpty:                    "No users found.",
+		ProfileSubtitle:               "Choose an investor profile",
+		ProfileName:                   "Profile",
+		ProfileSaving:                 "Saving...",
+		MainMenuUser:                  "Switch user",
+		ProfileConservative:           "Conservative",
+		ProfileBalanced:               "Balanced",
+		ProfileAggressive:             "Aggressive",
+		MainMenuProfile:               "Switch profile",
+		AllocationDetailSubtitle:      "Assets in group",
+		AllocationColumnValue:         "Value",
+		AllocationColumnShare:         "Share",
+		AllocationEmpty:               "No assets to display.",
+		AllocationGroupStocks:         "Stocks",
+		AllocationGroupFIIs:           "FIIs",
+		AllocationGroupFixedIncome:    "Fixed Income",
+		AllocationGroupInternational:  "International",
+		AllocationGroupETFs:           "ETFs",
+		AllocationGroupCrypto:         "Crypto",
+		AllocationGroupOther:          "Other",
+		KeysUp:                        "up",
+		KeysDown:                      "down",
+		KeysOpen:                      "open",
+		KeysQuit:                      "quit",
+		KeysBack:                      "back",
+		KeysReload:                    "reload",
+		KeysEdit:                      "edit",
+		KeysSave:                      "save",
+		KeysIncrease:                  "increase",
+		KeysDecrease:                  "decrease",
+		KeysSwitch:                    "switch",
+		KeysLiquidate:                 "liquidate",
+		KeysConfirm:                   "confirm",
+		KeysCancel:                    "cancel",
+		EditAssetSubtitle:             "Edit asset",
+		EditAssetCurrentQuantity:      "Current quantity",
+		EditAssetQuantity:             "Quantity",
+		EditAssetPrice:                "Price (R$)",
+		EditAssetAveragePrice:         "Avg Price (R$)",
+		EditAssetInvestedValue:        "Invested Value (R$)",
+		EditAssetSaving:               "Saving...",
+		EditAssetInvalidQuantity:      "Invalid quantity",
+		EditAssetInvalidPrice:         "Invalid price",
+		EditAssetInvalidAveragePrice:  "Invalid avg price",
+		EditAssetInvalidInvestedValue: "Invalid invested value",
+		EditAssetLiquidatePrompt:      "Liquidate this fixed income asset and remove it from the portfolio?",
+		EditAssetLiquidateHint:        "Press enter to confirm or esc to cancel.",
 	},
 	LocalePTBR: {
-		MainMenuSubtitle:             "Navegador de portfólio",
-		StocksName:                   "Ações",
-		MainMenuQuit:                 "Sair",
-		StocksSubtitle:               "Listando todas as ações",
-		StocksColumnAsset:            "Ativo",
-		StocksColumnClass:            "Classe",
-		StocksColumnQty:              "Qtd",
-		StocksColumnAvgPrice:         "Preço Médio",
-		StocksColumnPrice:            "Preço",
-		StocksColumnVariation:        "Variação (R$ / %)",
-		StocksLoading:                "Carregando cotações...",
-		StocksEmpty:                  "Nenhum ativo para exibir.",
-		StocksTotal:                  "Total",
-		StocksFixedIncome:            "Renda Fixa",
-		AllocationName:               "Alocação",
-		AllocationSubtitle:           "Alocação do portfólio por classe",
-		AllocationTotal:              "Total",
-		AllocationTarget:             "Meta",
-		UserSubtitle:                 "Escolha um usuário",
-		UserName:                     "Usuário",
-		UsersLoading:                 "Carregando usuários...",
-		UsersEmpty:                   "Nenhum usuário encontrado.",
-		ProfileSubtitle:              "Escolha um perfil de investidor",
-		ProfileName:                  "Perfil",
-		ProfileSaving:                "Salvando...",
-		MainMenuUser:                 "Trocar usuário",
-		ProfileConservative:          "Conservador",
-		ProfileBalanced:              "Moderado",
-		ProfileAggressive:            "Arrojado",
-		MainMenuProfile:              "Trocar perfil",
-		AllocationDetailSubtitle:     "Ativos do grupo",
-		AllocationColumnValue:        "Valor",
-		AllocationColumnShare:        "Participação",
-		AllocationEmpty:              "Nenhum ativo para exibir.",
-		AllocationGroupStocks:        "Ações",
-		AllocationGroupFIIs:          "FIIs",
-		AllocationGroupFixedIncome:   "Renda Fixa",
-		AllocationGroupInternational: "Internacional", //nolint:misspell // Portuguese
-		AllocationGroupETFs:          "ETFs",
-		AllocationGroupCrypto:        "Cripto",
-		AllocationGroupOther:         "Outros",
-		KeysUp:                       "cima",
-		KeysDown:                     "baixo",
-		KeysOpen:                     "abrir",
-		KeysQuit:                     "sair",
-		KeysBack:                     "voltar",
-		KeysReload:                   "recarregar",
-		KeysEdit:                     "editar",
-		KeysSave:                     "salvar",
-		KeysIncrease:                 "aumentar",
-		KeysDecrease:                 "diminuir",
-		KeysSwitch:                   "trocar",
-		EditAssetSubtitle:            "Editar ativo",
-		EditAssetCurrentQuantity:     "Quantidade atual",
-		EditAssetQuantity:            "Quantidade",
-		EditAssetPrice:               "Preço (R$)",
-		EditAssetAveragePrice:        "Preço Médio (R$)",
-		EditAssetSaving:              "Salvando...",
-		EditAssetInvalidQuantity:     "Quantidade inválida",
-		EditAssetInvalidPrice:        "Preço inválido",
-		EditAssetInvalidAveragePrice: "Preço médio inválido",
+		MainMenuSubtitle:              "Navegador de portfólio",
+		StocksName:                    "Ações",
+		MainMenuQuit:                  "Sair",
+		StocksSubtitle:                "Listando todas as ações",
+		StocksColumnAsset:             "Ativo",
+		StocksColumnClass:             "Classe",
+		StocksColumnQty:               "Qtd",
+		StocksColumnAvgPrice:          "Preço Médio",
+		StocksColumnPrice:             "Preço",
+		StocksColumnVariation:         "Variação (R$ / %)",
+		StocksLoading:                 "Carregando cotações...",
+		StocksEmpty:                   "Nenhum ativo para exibir.",
+		StocksTotal:                   "Total",
+		StocksFixedIncome:             "Renda Fixa",
+		AllocationName:                "Alocação",
+		AllocationSubtitle:            "Alocação do portfólio por classe",
+		AllocationTotal:               "Total",
+		AllocationTarget:              "Meta",
+		UserSubtitle:                  "Escolha um usuário",
+		UserName:                      "Usuário",
+		UsersLoading:                  "Carregando usuários...",
+		UsersEmpty:                    "Nenhum usuário encontrado.",
+		ProfileSubtitle:               "Escolha um perfil de investidor",
+		ProfileName:                   "Perfil",
+		ProfileSaving:                 "Salvando...",
+		MainMenuUser:                  "Trocar usuário",
+		ProfileConservative:           "Conservador",
+		ProfileBalanced:               "Moderado",
+		ProfileAggressive:             "Arrojado",
+		MainMenuProfile:               "Trocar perfil",
+		AllocationDetailSubtitle:      "Ativos do grupo",
+		AllocationColumnValue:         "Valor",
+		AllocationColumnShare:         "Participação",
+		AllocationEmpty:               "Nenhum ativo para exibir.",
+		AllocationGroupStocks:         "Ações",
+		AllocationGroupFIIs:           "FIIs",
+		AllocationGroupFixedIncome:    "Renda Fixa",
+		AllocationGroupInternational:  "Internacional", //nolint:misspell // Portuguese
+		AllocationGroupETFs:           "ETFs",
+		AllocationGroupCrypto:         "Cripto",
+		AllocationGroupOther:          "Outros",
+		KeysUp:                        "cima",
+		KeysDown:                      "baixo",
+		KeysOpen:                      "abrir",
+		KeysQuit:                      "sair",
+		KeysBack:                      "voltar",
+		KeysReload:                    "recarregar",
+		KeysEdit:                      "editar",
+		KeysSave:                      "salvar",
+		KeysIncrease:                  "aumentar",
+		KeysDecrease:                  "diminuir",
+		KeysSwitch:                    "trocar",
+		KeysLiquidate:                 "liquidar",
+		KeysConfirm:                   "confirmar",
+		KeysCancel:                    "cancelar",
+		EditAssetSubtitle:             "Editar ativo",
+		EditAssetCurrentQuantity:      "Quantidade atual",
+		EditAssetQuantity:             "Quantidade",
+		EditAssetPrice:                "Preço (R$)",
+		EditAssetAveragePrice:         "Preço Médio (R$)",
+		EditAssetInvestedValue:        "Valor Investido (R$)",
+		EditAssetSaving:               "Salvando...",
+		EditAssetInvalidQuantity:      "Quantidade inválida",
+		EditAssetInvalidPrice:         "Preço inválido",
+		EditAssetInvalidAveragePrice:  "Preço médio inválido",
+		EditAssetInvalidInvestedValue: "Valor investido inválido",
+		EditAssetLiquidatePrompt:      "Liquidar este ativo de renda fixa e removê-lo do portfólio?",
+		EditAssetLiquidateHint:        "Pressione enter para confirmar ou esc para cancelar.",
 	},
 }
 

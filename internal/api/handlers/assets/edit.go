@@ -35,8 +35,8 @@ func (h *EditHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	if strings.TrimSpace(update.Symbol) == "" || (update.Quantity == nil && update.Price == nil && update.AveragePrice == nil) {
-		http.Error(w, "symbol and at least one of quantity, price or averagePrice are required", http.StatusBadRequest)
+	if strings.TrimSpace(update.Symbol) == "" || (update.Quantity == nil && update.TotalCost == nil && update.Price == nil && update.AveragePrice == nil && !update.Liquidate) {
+		http.Error(w, "symbol and at least one of quantity, totalCost, price, averagePrice or liquidate are required", http.StatusBadRequest)
 		return
 	}
 

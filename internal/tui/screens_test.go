@@ -99,6 +99,10 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 			if stub.holdings[i].Symbol != update.Symbol {
 				continue
 			}
+			if update.Liquidate {
+				stub.holdings = append(stub.holdings[:i], stub.holdings[i+1:]...)
+				break
+			}
 			if update.Quantity != nil {
 				stub.holdings[i].Quantity = *update.Quantity
 			}
@@ -108,6 +112,12 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 			if update.AveragePrice != nil {
 				stub.holdings[i].TotalCost = *update.AveragePrice * float64(stub.holdings[i].Quantity)
 				stub.holdings[i].AverageCost = *update.AveragePrice
+			}
+			if update.TotalCost != nil {
+				stub.holdings[i].TotalCost = *update.TotalCost
+				if stub.holdings[i].Quantity > 0 {
+					stub.holdings[i].AverageCost = *update.TotalCost / float64(stub.holdings[i].Quantity)
+				}
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -286,7 +296,7 @@ func TestEditAssetQuantity(t *testing.T) {
 		t.Fatalf("updates = %+v", stub.updates)
 	}
 	update := stub.updates[0]
-	if update.Symbol != "PETR4" || update.Quantity == nil || *update.Quantity != 11 || update.Price != nil || update.AveragePrice != nil {
+	if update.Symbol != "PETR4" || update.Quantity == nil || *update.Quantity != 11 || update.TotalCost != nil || update.Price != nil || update.AveragePrice != nil {
 		t.Fatalf("update = %+v", update)
 	}
 	if got := model.View(); !strings.Contains(got, "Listing all stocks") {
@@ -385,6 +395,75 @@ func TestEditAssetTypeReplacesQuantity(t *testing.T) {
 	}
 	if got := model.View(); !strings.Contains(got, "Listing all stocks") {
 		t.Fatalf("expected stocks screen after save:\n%s", got)
+	}
+}
+
+func TestEditAssetInvestedValue(t *testing.T) {
+	model, stub := newMainMenuModel(t)
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // PETR4 -> edit
+	view := model.View()
+	for _, want := range []string{"Quantity: 10", "Invested Value (R$): 100.00"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("edit view missing %q:\n%s", want, view)
+		}
+	}
+
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyTab})
+	for _, r := range "250" {
+		model = press(t, model, keyRune(r))
+	}
+	if got := model.View(); !strings.Contains(got, "Invested Value (R$): 250") {
+		t.Fatalf("expected edited invested value:\n%s", got)
+	}
+
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if len(stub.updates) != 1 {
+		t.Fatalf("updates = %+v", stub.updates)
+	}
+	update := stub.updates[0]
+	if update.Symbol != "PETR4" || update.Quantity == nil || *update.Quantity != 10 ||
+		update.TotalCost == nil || *update.TotalCost != 250 || update.Price != nil || update.AveragePrice != nil {
+		t.Fatalf("update = %+v", update)
+	}
+	if got := model.View(); !strings.Contains(got, "Listing all stocks") || !strings.Contains(got, "25.00") {
+		t.Fatalf("expected stocks screen with recalculated avg price:\n%s", got)
+	}
+}
+
+func TestLiquidateFixedIncomeAsset(t *testing.T) {
+	model, stub := newMainMenuModel(t)
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // CDB Demo -> edit
+
+	if got := model.View(); !strings.Contains(got, "liquidate") {
+		t.Fatalf("expected liquidate option in help:\n%s", got)
+	}
+	model = press(t, model, keyRune('l'))
+	if got := model.View(); !strings.Contains(got, "Liquidate this fixed income asset") {
+		t.Fatalf("expected liquidation confirmation:\n%s", got)
+	}
+
+	// Esc cancels the confirmation without leaving the edit screen.
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEsc})
+	if got := model.View(); !strings.Contains(got, "Edit asset") || len(stub.updates) != 0 {
+		t.Fatalf("cancel should keep edit screen and skip update:\n%s", got)
+	}
+
+	model = press(t, model, keyRune('l'))
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if len(stub.updates) != 1 {
+		t.Fatalf("updates = %+v", stub.updates)
+	}
+	update := stub.updates[0]
+	if update.Symbol != "CDB Demo" || !update.Liquidate || update.Quantity != nil || update.Price != nil || update.AveragePrice != nil {
+		t.Fatalf("update = %+v", update)
+	}
+	if got := model.View(); !strings.Contains(got, "Listing all stocks") || strings.Contains(got, "CDB DEMO") {
+		t.Fatalf("expected stocks screen without liquidated asset:\n%s", got)
 	}
 }
 

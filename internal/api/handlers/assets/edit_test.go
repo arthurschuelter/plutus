@@ -65,7 +65,40 @@ func TestEditHandlerPrice(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	update := store.updates[0]
-	if update.Price == nil || *update.Price != 1200.5 || update.AveragePrice == nil || *update.AveragePrice != 1000 || update.Quantity != nil {
+	if update.Price == nil || *update.Price != 1200.5 || update.AveragePrice == nil || *update.AveragePrice != 1000 || update.Quantity != nil || update.Liquidate {
+		t.Fatalf("update = %+v", update)
+	}
+}
+
+func TestEditHandlerInvestedValue(t *testing.T) {
+	store := &fakeEditStore{}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPatch, "/assets", strings.NewReader(`{"symbol":"PETR4","quantity":10,"totalCost":250.5}`))
+
+	NewEdit(store).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	update := store.updates[0]
+	if update.Symbol != "PETR4" || update.Quantity == nil || *update.Quantity != 10 ||
+		update.TotalCost == nil || *update.TotalCost != 250.5 || update.Price != nil || update.AveragePrice != nil || update.Liquidate {
+		t.Fatalf("update = %+v", update)
+	}
+}
+
+func TestEditHandlerLiquidate(t *testing.T) {
+	store := &fakeEditStore{assets: []portfolio.Asset{}}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPatch, "/assets?user=1", strings.NewReader(`{"symbol":"CDB Demo","liquidate":true}`))
+
+	NewEdit(store).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	update := store.updates[0]
+	if update.Symbol != "CDB Demo" || !update.Liquidate || update.Quantity != nil || update.Price != nil || update.AveragePrice != nil {
 		t.Fatalf("update = %+v", update)
 	}
 }
