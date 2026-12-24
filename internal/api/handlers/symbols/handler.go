@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	"github.com/arthurschuelter/plutus/internal/api/cache"
-	"github.com/arthurschuelter/plutus/internal/api/internal/httpx"
+	"github.com/arthurschuelter/plutus/internal/api/response"
 )
 
 // Store provides symbol prices.
@@ -37,5 +37,5 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	httpx.WriteJSON(w, Response{Symbols: symbols})
+	response.WriteJSON(w, Response{Symbols: symbols})
 }

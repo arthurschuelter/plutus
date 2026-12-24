@@ -1,5 +1,5 @@
-// Package httpx provides shared HTTP response helpers for API handlers.
-package httpx
+// Package response provides shared HTTP response helpers for API handlers.
+package response
 
 import (
 	"encoding/json"

@@ -7,7 +7,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/arthurschuelter/plutus/internal/api/internal/httpx"
+	"github.com/arthurschuelter/plutus/internal/api/response"
 	"github.com/arthurschuelter/plutus/internal/portfolio"
 )
 
@@ -63,5 +63,5 @@ func (h *EditHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-	httpx.WriteJSON(w, UserResponse{User: user})
+	response.WriteJSON(w, UserResponse{User: user})
 }
