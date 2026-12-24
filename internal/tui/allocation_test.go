@@ -9,6 +9,28 @@ import (
 	"github.com/arthurschuelter/plutus/internal/portfolio"
 )
 
+func TestAllocationGroupTargetShare(t *testing.T) {
+	assets := []Asset{
+		{Symbol: "PETR4", Class: ClassStock, Quantity: 1, TotalCost: 100},
+		{Symbol: "VALE3", Class: ClassStock, Quantity: 1, TotalCost: 300},
+		{Symbol: "ITUB4", Class: ClassStock, Quantity: 1, TotalCost: 100},
+	}
+	rows := allocationGroupAssets(assets, nil, 0, i18n.New(i18n.LocaleEN))
+	if len(rows) != 3 {
+		t.Fatalf("got %d rows, want 3", len(rows))
+	}
+	var totalTarget float64
+	for i, row := range rows {
+		if math.Abs(row.targetShare-100.0/3.0) > 0.001 {
+			t.Errorf("row %d targetShare = %.4f, want %.4f", i, row.targetShare, 100.0/3.0)
+		}
+		totalTarget += row.targetShare
+	}
+	if math.Abs(totalTarget-100) > 0.001 {
+		t.Errorf("target shares sum to %.4f, want 100", totalTarget)
+	}
+}
+
 func TestAllocationRows(t *testing.T) {
 	assets := []Asset{
 		{Symbol: "PETR4", Class: ClassStock, Quantity: 10, TotalCost: 100},

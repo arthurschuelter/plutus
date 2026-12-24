@@ -52,6 +52,7 @@ const (
 	AllocationDetailSubtitle      Key = "allocation.detail.subtitle"
 	AllocationColumnValue         Key = "allocation.column.value"
 	AllocationColumnShare         Key = "allocation.column.share"
+	AllocationColumnTargetShare   Key = "allocation.column.target_share"
 	AllocationEmpty               Key = "allocation.empty"
 	AllocationGroupStocks         Key = "allocation.group.stocks"
 	AllocationGroupFIIs           Key = "allocation.group.fiis"
@@ -124,6 +125,7 @@ var messages = map[Locale]map[Key]string{
 		AllocationDetailSubtitle:      "Assets in group",
 		AllocationColumnValue:         "Value",
 		AllocationColumnShare:         "Share",
+		AllocationColumnTargetShare:   "Target Share",
 		AllocationEmpty:               "No assets to display.",
 		AllocationGroupStocks:         "Stocks",
 		AllocationGroupFIIs:           "FIIs",
@@ -194,6 +196,7 @@ var messages = map[Locale]map[Key]string{
 		AllocationDetailSubtitle:      "Ativos do grupo",
 		AllocationColumnValue:         "Valor",
 		AllocationColumnShare:         "Participação",
+		AllocationColumnTargetShare:   "Meta",
 		AllocationEmpty:               "Nenhum ativo para exibir.",
 		AllocationGroupStocks:         "Ações",
 		AllocationGroupFIIs:           "FIIs",

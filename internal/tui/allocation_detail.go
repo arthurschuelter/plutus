@@ -12,11 +12,12 @@ import (
 )
 
 const (
-	allocationDetailAssetWidth = 24
-	allocationDetailQtyWidth   = 6
-	allocationDetailValueWidth = 16
-	allocationDetailShareWidth = 12
-	allocationDetailGap        = "  "
+	allocationDetailAssetWidth  = 24
+	allocationDetailQtyWidth    = 6
+	allocationDetailValueWidth  = 16
+	allocationDetailShareWidth  = 12
+	allocationDetailTargetWidth = 12
+	allocationDetailGap         = "  "
 )
 
 type allocationDetailScreen struct {
@@ -86,10 +87,11 @@ func (s *allocationDetailScreen) FullHelp() [][]key.Binding {
 }
 
 type allocationAssetRow struct {
-	name     string
-	quantity int
-	value    float64
-	share    float64
+	name        string
+	quantity    int
+	value       float64
+	share       float64
+	targetShare float64
 }
 
 func allocationGroupName(tr *i18n.Translator, group int) string {
@@ -125,6 +127,12 @@ func allocationGroupAssets(assets []Asset, symbols []cache.Symbol, group int, tr
 			rows[i].share = 100 * rows[i].value / total
 		}
 	}
+	if len(rows) > 0 {
+		targetShare := 100 / float64(len(rows))
+		for i := range rows {
+			rows[i].targetShare = targetShare
+		}
+	}
 	return rows
 }
 
@@ -143,12 +151,14 @@ func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow) string {
 		allocationDetailQtyWidth,
 		allocationDetailValueWidth,
 		allocationDetailShareWidth,
+		allocationDetailTargetWidth,
 	}
 	headers := []string{
 		s.ctx.tr.T(i18n.StocksColumnAsset),
 		s.ctx.tr.T(i18n.StocksColumnQty),
 		s.ctx.tr.T(i18n.AllocationColumnValue),
 		s.ctx.tr.T(i18n.AllocationColumnShare),
+		s.ctx.tr.T(i18n.AllocationColumnTargetShare),
 	}
 
 	headerCells := make([]string, len(headers))
@@ -164,6 +174,7 @@ func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow) string {
 			fmt.Sprintf("%d", row.quantity),
 			"R$ " + s.ctx.tr.FormatNumber(row.value),
 			fmt.Sprintf("%s%%", s.ctx.tr.FormatNumber(row.share)),
+			fmt.Sprintf("%s%%", s.ctx.tr.FormatNumber(row.targetShare)),
 		}
 		cells := make([]string, len(values))
 		for i, value := range values {
@@ -186,11 +197,13 @@ func (s *allocationDetailScreen) renderTotal(rows []allocationAssetRow) string {
 		allocationDetailQtyWidth,
 		allocationDetailValueWidth,
 		allocationDetailShareWidth,
+		allocationDetailTargetWidth,
 	}
 	values := []string{
 		s.ctx.tr.T(i18n.AllocationTotal),
 		"-",
 		"R$ " + s.ctx.tr.FormatNumber(total),
+		fmt.Sprintf("%s%%", s.ctx.tr.FormatNumber(100)),
 		fmt.Sprintf("%s%%", s.ctx.tr.FormatNumber(100)),
 	}
 	cells := make([]string, len(values))
