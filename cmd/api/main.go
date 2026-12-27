@@ -17,6 +17,7 @@ import (
 const (
 	listenAddr         = ":8080"
 	defaultDatabaseURL = "postgres://plutus:plutus@localhost:5432/plutus?sslmode=disable"
+	defaultRedisAddr   = "localhost:6379"
 )
 
 func main() {
@@ -26,6 +27,7 @@ func main() {
 
 	addr := flag.String("addr", listenAddr, "address to listen on")
 	databaseURL := flag.String("database-url", envOrDefault("DATABASE_URL", defaultDatabaseURL), "PostgreSQL connection string")
+	redisAddr := flag.String("redis-addr", envOrDefault("REDIS_ADDR", defaultRedisAddr), "Redis address")
 	flag.Parse()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -41,17 +43,48 @@ func main() {
 		log.Fatal("Error migrating database: ", err)
 	}
 
-	updated, err := cache.SyncDaily(ctx, st, "cache.json", time.Now())
-	if err != nil {
-		log.Printf("daily asset prices not updated: %v", err)
-	} else if updated {
-		log.Println("daily asset prices updated")
-	}
+	quoteCache := connectRedis(ctx, *redisAddr)
+	defer closeRedis(quoteCache)
 
-	server := api.NewServer(*addr, api.NewHandler(st))
+	syncDailyPrices(ctx, st, quoteCache)
+
+	symbols := cache.NewCachedSymbols(st, quoteCache)
+	server := api.NewServer(*addr, api.NewHandler(st, symbols))
 	log.Printf("listening on %s", server.Addr)
 	if err := api.Serve(server); err != nil {
 		log.Fatal(err)
+	}
+}
+
+func connectRedis(ctx context.Context, addr string) cache.RedisCache {
+	quoteCache, err := cache.ConnectRedis(ctx, addr, os.Getenv("REDIS_PASSWORD"), cache.DefaultSymbolsTTL)
+	if err != nil {
+		log.Printf("redis unavailable, continuing without symbol cache: %v", err)
+		return nil
+	}
+	return quoteCache
+}
+
+func closeRedis(quoteCache cache.RedisCache) {
+	if quoteCache != nil {
+		_ = quoteCache.Close()
+	}
+}
+
+func syncDailyPrices(ctx context.Context, st *store.Store, quoteCache cache.RedisCache) {
+	updated, err := cache.SyncDaily(ctx, st, "cache.json", time.Now())
+	if err != nil {
+		log.Printf("daily asset prices not updated: %v", err)
+		return
+	}
+	if !updated {
+		return
+	}
+	log.Println("daily asset prices updated")
+	if quoteCache != nil {
+		if err := quoteCache.InvalidateSymbols(ctx); err != nil {
+			log.Printf("invalidate symbol cache: %v", err)
+		}
 	}
 }
 
