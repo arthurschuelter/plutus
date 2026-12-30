@@ -2,24 +2,19 @@ package tui
 
 import (
 	"fmt"
-	"io"
+	"math"
 	"strings"
 
 	"github.com/arthurschuelter/plutus/internal/i18n"
-	"github.com/arthurschuelter/plutus/internal/portfolio"
 	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
 type menuOption struct {
 	label    string
+	target   screenID
 	activate func() tea.Cmd
 }
-
-func (o menuOption) FilterValue() string { return o.label }
-func (o menuOption) Title() string       { return o.label }
-func (o menuOption) Description() string { return "" }
 
 func opens(target screenID) func() tea.Cmd {
 	return func() tea.Cmd { return navigateTo(target) }
@@ -27,116 +22,190 @@ func opens(target screenID) func() tea.Cmd {
 
 func mainMenuOptions(tr *i18n.Translator) []menuOption {
 	return []menuOption{
-		{tr.T(i18n.StocksName), opens(screenStocks)},
-		{tr.T(i18n.AllocationName), opens(screenAllocation)},
-		{tr.T(i18n.MainMenuProfile), opens(screenProfile)},
-		{tr.T(i18n.MainMenuUser), opens(screenUser)},
-		{tr.T(i18n.MainMenuQuit), func() tea.Cmd { return tea.Quit }},
+		{tr.T(i18n.StocksName), screenStocks, opens(screenStocks)},
+		{tr.T(i18n.AllocationName), screenAllocation, opens(screenAllocation)},
+		{tr.T(i18n.MainMenuProfile), screenProfile, opens(screenProfile)},
+		{tr.T(i18n.MainMenuUser), screenUser, opens(screenUser)},
+		{tr.T(i18n.MainMenuQuit), screenMainMenu, func() tea.Cmd { return tea.Quit }},
 	}
 }
 
+// sectionOf maps a screen to the sidebar entry it belongs to.
+func sectionOf(screen screenID) screenID {
+	switch screen {
+	case screenEditAsset:
+		return screenStocks
+	case screenAllocationDetail:
+		return screenAllocation
+	default:
+		return screen
+	}
+}
+
+// mainMenuScreen is the home screen: the sidebar has focus and the content
+// area shows the portfolio overview.
 type mainMenuScreen struct {
-	ctx  *appContext
-	list list.Model
-	keys bindings
+	ctx     *appContext
+	options []menuOption
+	cursor  int
+	keys    bindings
 }
 
 func newMainMenuScreen(ctx *appContext) *mainMenuScreen {
 	return &mainMenuScreen{
-		ctx:  ctx,
-		list: buildMainMenu(ctx.tr, ctx.width, max(1, ctx.height-5)),
-		keys: newBindings(ctx.tr),
+		ctx:     ctx,
+		options: mainMenuOptions(ctx.tr),
+		keys:    newBindings(ctx.tr),
 	}
 }
 
 func (s *mainMenuScreen) Init() tea.Cmd { return nil }
 
-func (s *mainMenuScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.WindowSizeMsg:
-		s.list.SetSize(msg.Width, max(1, msg.Height-5))
-		return s, nil
-	case tea.KeyMsg:
-		switch {
-		case key.Matches(msg, s.keys.Quit):
-			return s, tea.Quit
-		case key.Matches(msg, s.keys.Select):
-			if item, ok := s.list.SelectedItem().(menuOption); ok {
-				return s, item.activate()
-			}
-			return s, nil
-		}
-	}
+func (s *mainMenuScreen) Title() string { return s.ctx.tr.T(i18n.MainMenuSubtitle) }
 
-	var cmd tea.Cmd
-	s.list, cmd = s.list.Update(msg)
-	return s, cmd
+func (s *mainMenuScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
+	keyMsg, ok := msg.(tea.KeyMsg)
+	if !ok {
+		return s, nil
+	}
+	switch {
+	case key.Matches(keyMsg, s.keys.Quit):
+		return s, tea.Quit
+	case key.Matches(keyMsg, s.keys.Up):
+		s.cursor = (s.cursor + len(s.options) - 1) % len(s.options)
+	case key.Matches(keyMsg, s.keys.Down):
+		s.cursor = (s.cursor + 1) % len(s.options)
+	case key.Matches(keyMsg, s.keys.Reload):
+		return s, requestReload()
+	case key.Matches(keyMsg, s.keys.Select):
+		return s, s.options[s.cursor].activate()
+	}
+	return s, nil
 }
 
+// View is the overview body; frame lays it out as panels.
 func (s *mainMenuScreen) View() string {
-	var b strings.Builder
-	b.WriteString(headerMainMenu(s.ctx.tr, s.ctx.user, s.ctx.profile))
-	b.WriteString(s.list.View())
-	b.WriteString("\n")
-	return b.String()
+	return s.frame(frameLayout(s.ctx))
 }
 
 func (s *mainMenuScreen) ShortHelp() []key.Binding {
-	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Select, s.keys.Quit}
+	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Select, s.keys.Reload, s.keys.Quit}
 }
 
 func (s *mainMenuScreen) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		{s.keys.Up, s.keys.Down},
-		{s.keys.Select, s.keys.Quit},
+		{s.keys.Select, s.keys.Reload, s.keys.Quit},
 	}
 }
 
-type menuDelegate struct{}
+// sidebar renders the navigation panel. When the home screen has focus the
+// cursor row is filled with the accent; elsewhere the active section is
+// marked so the user always knows where they are.
+func (s *mainMenuScreen) sidebar(l layout, current screenID) string {
+	focused := current == screenMainMenu
+	inner := l.sidebar - 4
+	section := sectionOf(current)
 
-func (menuDelegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
-	option, ok := item.(menuOption)
-	if !ok {
-		return
+	lines := make([]string, 0, l.body)
+	lines = append(lines, "")
+	for i, option := range s.options {
+		label := truncate(option.label, inner-2)
+		switch {
+		case focused && i == s.cursor:
+			lines = append(lines, focusRow("› "+label, inner))
+		case !focused && option.target == section && option.target != screenMainMenu:
+			lines = append(lines, accentStyle.Render("› "+label))
+		default:
+			lines = append(lines, textStyle.Render("  "+label))
+		}
 	}
-	if index == m.Index() {
-		_, _ = fmt.Fprint(w, menuSelectedStyle.Render("> "+option.label))
-		return
+
+	footer := []string{
+		textStyle.Render(truncate(s.ctx.user.Name, inner)),
+		mutedStyle.Render(truncate(profileLabel(s.ctx.tr, s.ctx.profile), inner)),
 	}
-	_, _ = fmt.Fprint(w, menuItemStyle.Render(option.label))
+	for len(lines) < l.body-2-len(footer) {
+		lines = append(lines, "")
+	}
+	lines = append(lines, footer...)
+	return panel(appName, strings.Join(lines, "\n"), l.sidebar, l.body, focused)
 }
 
-func (menuDelegate) Height() int                             { return 1 }
-func (menuDelegate) Spacing() int                            { return 0 }
-func (menuDelegate) Update(_ tea.Msg, _ *list.Model) tea.Cmd { return nil }
-
-func buildMainMenu(tr *i18n.Translator, width, height int) list.Model {
-	options := mainMenuOptions(tr)
-	items := make([]list.Item, 0, len(options))
-	for _, option := range options {
-		items = append(items, option)
-	}
-
-	menu := list.New(items, menuDelegate{}, width, height)
-	menu.SetShowTitle(false)
-	menu.SetShowFilter(false)
-	menu.SetFilteringEnabled(false)
-	menu.SetShowStatusBar(false)
-	menu.SetShowPagination(false)
-	menu.SetShowHelp(false)
-	menu.DisableQuitKeybindings()
-	return menu
+// frame renders the overview: a portfolio summary panel above the
+// allocation panel.
+func (s *mainMenuScreen) frame(l layout) string {
+	const summaryHeight = 5
+	summary := panel(s.Title(), s.summaryBody(), l.main, summaryHeight, false)
+	allocTitle := s.ctx.tr.T(i18n.AllocationName) + " · " + profileLabel(s.ctx.tr, s.ctx.profile)
+	alloc := panel(allocTitle, s.allocationBody(l.mainInner, l.body-summaryHeight-2), l.main, l.body-summaryHeight, false)
+	return summary + "\n" + alloc
 }
 
-func headerMainMenu(tr *i18n.Translator, user portfolio.User, profile portfolio.Profile) string {
-	var h strings.Builder
-	h.WriteString(titleStyle.Render(appName))
-	h.WriteString("\n")
-	h.WriteString(subtitleStyle.Render(tr.T(i18n.MainMenuSubtitle)))
-	h.WriteString("\n")
-	h.WriteString(subtitleStyle.Render(tr.T(i18n.UserName) + ": " + user.Name))
-	h.WriteString("\n")
-	h.WriteString(subtitleStyle.Render(tr.T(i18n.ProfileName) + ": " + profileLabel(tr, profile)))
-	h.WriteString("\n\n")
-	return h.String()
+func (s *mainMenuScreen) summaryBody() string {
+	tr := s.ctx.tr
+	if line, ok := statusLine(s.ctx); ok {
+		return line
+	}
+	totals := portfolioTotals(s.ctx.assets, s.ctx.symbols)
+	label := func(k i18n.Key) string { return mutedStyle.Render(fit(tr.T(k), 14)) }
+	gain := totals.value - totals.invested
+	gainText := signedStyle(gain).Render(fmt.Sprintf("%sR$ %s  %s",
+		arrow(gain), tr.FormatNumber(math.Abs(gain)), formatPct(tr, totals.returnPct())))
+	return strings.Join([]string{
+		label(i18n.OverviewTotal) + strongStyle.Render("R$ "+tr.FormatNumber(totals.value)),
+		label(i18n.OverviewInvested) + textStyle.Render("R$ "+tr.FormatNumber(totals.invested)),
+		label(i18n.OverviewGain) + gainText,
+	}, "\n")
+}
+
+func (s *mainMenuScreen) allocationBody(width, height int) string {
+	if line, ok := statusLine(s.ctx); ok {
+		return line
+	}
+	if len(s.ctx.assets) == 0 {
+		return mutedStyle.Render(s.ctx.tr.T(i18n.AllocationEmpty))
+	}
+	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, s.ctx.tr)
+	bars := renderAllocationBars(rows, width, -1, false)
+	if height-len(bars)-3 > len(rows) {
+		bars = spreadRows(bars)
+	}
+	lines := append([]string{allocationHeader(s.ctx.tr, width)}, bars...)
+	return pinBottom(lines, height, nextContributionLine(rows, s.ctx.tr))
+}
+
+// spreadRows puts a blank line between bars when there is room.
+func spreadRows(lines []string) []string {
+	out := make([]string, 0, len(lines)*2)
+	for i, line := range lines {
+		if i > 0 {
+			out = append(out, "")
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// statusLine reports loading and error states shared by every data view.
+func statusLine(ctx *appContext) (string, bool) {
+	switch {
+	case ctx.loading:
+		return mutedStyle.Render(ctx.tr.T(i18n.StocksLoading)), true
+	case ctx.err != nil:
+		return errorStyle.Render(ctx.err.Error()), true
+	}
+	return "", false
+}
+
+// arrow marks the direction of a change; break-even gets none.
+func arrow(value float64) string {
+	switch {
+	case value < 0:
+		return "▼ "
+	case value > 0:
+		return "▲ "
+	default:
+		return ""
+	}
 }

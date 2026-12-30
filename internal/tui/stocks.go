@@ -7,49 +7,54 @@ import (
 	"github.com/arthurschuelter/plutus/internal/api/cache"
 	"github.com/arthurschuelter/plutus/internal/i18n"
 	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/table"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
 
+// Holdings table columns. The asset name takes whatever width is left; the
+// gain column shows R$ and % when the panel is wide, % only when narrow.
 const (
-	nameWidth      = 24
-	classWidth     = 5
-	qtyWidth       = 6
-	avgPriceWidth  = 12
-	priceWidth     = 12
-	variationWidth = 26
-	tableWidth     = nameWidth + classWidth + qtyWidth + avgPriceWidth + priceWidth + variationWidth + 2*6
+	holdingsClassWidth    = 6
+	holdingsQtyWidth      = 6
+	holdingsPriceWidth    = 11
+	holdingsGainWide      = 22
+	holdingsGainNarrow    = 9
+	holdingsMinNameWidth  = 10
+	holdingsWideThreshold = 78
+	holdingsChromeLines   = 3 // header, separator, total
 )
 
-var stockColumnWidths = []int{nameWidth, classWidth, qtyWidth, avgPriceWidth, priceWidth, variationWidth}
-
 type stocksScreen struct {
-	ctx   *appContext
-	table table.Model
-	keys  bindings
+	ctx    *appContext
+	keys   bindings
+	cursor int
+	offset int
 }
 
 func newStocksScreen(ctx *appContext) *stocksScreen {
 	return &stocksScreen{
-		ctx:   ctx,
-		table: buildStocksTable(ctx),
-		keys:  newBindings(ctx.tr),
+		ctx:  ctx,
+		keys: newBindings(ctx.tr),
 	}
 }
 
 func (s *stocksScreen) Init() tea.Cmd { return nil }
 
+func (s *stocksScreen) Title() string {
+	title := s.ctx.tr.T(i18n.StocksSubtitle)
+	if n := len(s.ctx.assets); n > 0 {
+		title += fmt.Sprintf(" (%d)", n)
+	}
+	return title
+}
+
 func (s *stocksScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.WindowSizeMsg:
-		s.table.SetWidth(tableWidth)
-		s.table.SetHeight(max(2, msg.Height-7))
-		return s, nil
 	case assetsMsg, symbolsMsg, assetUpdatedMsg:
-		s.refreshRows()
+		s.cursor = clamp(s.cursor, 0, max(0, len(s.ctx.assets)-1))
 		return s, nil
 	case tea.KeyMsg:
+		rows := stockRows(s.ctx)
 		switch {
 		case key.Matches(msg, s.keys.Quit):
 			return s, tea.Quit
@@ -57,56 +62,58 @@ func (s *stocksScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 			return s, navigateTo(screenMainMenu)
 		case key.Matches(msg, s.keys.Reload):
 			return s, requestReload()
+		case key.Matches(msg, s.keys.Up):
+			if s.cursor > 0 {
+				s.cursor--
+			}
+		case key.Matches(msg, s.keys.Down):
+			if s.cursor < len(rows)-1 {
+				s.cursor++
+			}
 		case key.Matches(msg, s.keys.Edit):
-			rows := stockRows(s.ctx)
 			if len(rows) == 0 {
 				return s, nil
 			}
-			cursor := clamp(s.table.Cursor(), 0, len(rows)-1)
-			if rows[cursor].hasAsset {
-				return s, navigateToAsset(screenEditAsset, rows[cursor].asset)
+			row := rows[clamp(s.cursor, 0, len(rows)-1)]
+			if row.hasAsset {
+				return s, navigateToAsset(screenEditAsset, row.asset)
 			}
-			return s, nil
 		}
 	}
-
-	var cmd tea.Cmd
-	s.table, cmd = s.table.Update(msg)
-	return s, cmd
-}
-
-func (s *stocksScreen) refreshRows() {
-	rows := stockTableRows(s.ctx)
-	s.table.SetRows(rows)
-	if len(rows) > 0 && (s.table.Cursor() < 0 || s.table.Cursor() >= len(rows)) {
-		s.table.SetCursor(0)
-	}
+	return s, nil
 }
 
 func (s *stocksScreen) View() string {
-	var b strings.Builder
-	b.WriteString(headerStocks(s.ctx.tr))
-
+	if line, ok := statusLine(s.ctx); ok {
+		return line
+	}
 	rows := stockRows(s.ctx)
-	if s.ctx.loading {
-		b.WriteString(s.ctx.tr.T(i18n.StocksLoading))
-		b.WriteString("\n")
-	} else if s.ctx.err != nil {
-		b.WriteString(errorStyle.Render(s.ctx.err.Error()))
-		b.WriteString("\n")
-	} else if len(rows) == 0 {
-		b.WriteString(s.ctx.tr.T(i18n.StocksEmpty))
-		b.WriteString("\n")
-	} else {
-		b.WriteString(s.renderTable(rows))
-		b.WriteString("\n")
-		b.WriteString(separatorStyle.Render(strings.Repeat("─", tableWidth)))
-		b.WriteString("\n")
-		b.WriteString(s.renderTotalRow())
-		b.WriteString("\n")
+	if len(rows) == 0 {
+		return mutedStyle.Render(s.ctx.tr.T(i18n.StocksEmpty))
 	}
 
-	return b.String()
+	l := frameLayout(s.ctx)
+	cols := holdingsColumns(l.mainInner)
+	visible := max(1, l.mainInnerLines-holdingsChromeLines)
+	s.cursor = clamp(s.cursor, 0, len(rows)-1)
+	switch {
+	case s.cursor < s.offset:
+		s.offset = s.cursor
+	case s.cursor >= s.offset+visible:
+		s.offset = s.cursor - visible + 1
+	}
+	s.offset = clamp(s.offset, 0, max(0, len(rows)-visible))
+
+	lines := []string{cols.header(s.ctx.tr)}
+	end := min(len(rows), s.offset+visible)
+	for i := s.offset; i < end; i++ {
+		lines = append(lines, cols.row(rows[i], s.ctx.tr, i == s.cursor))
+	}
+	for len(lines) < visible+1 {
+		lines = append(lines, "")
+	}
+	lines = append(lines, faintStyle.Render(strings.Repeat("─", l.mainInner)), cols.total(rows, s.ctx.tr, l.mainInner))
+	return strings.Join(lines, "\n")
 }
 
 func (s *stocksScreen) ShortHelp() []key.Binding {
@@ -120,31 +127,17 @@ func (s *stocksScreen) FullHelp() [][]key.Binding {
 	}
 }
 
-func stockColumns(tr *i18n.Translator) []table.Column {
-	return []table.Column{
-		{Title: tr.T(i18n.StocksColumnAsset), Width: nameWidth},
-		{Title: tr.T(i18n.StocksColumnClass), Width: classWidth},
-		{Title: tr.T(i18n.StocksColumnQty), Width: qtyWidth},
-		{Title: tr.T(i18n.StocksColumnAvgPrice), Width: avgPriceWidth},
-		{Title: tr.T(i18n.StocksColumnPrice), Width: priceWidth},
-		{Title: tr.T(i18n.StocksColumnVariation), Width: variationWidth},
-	}
-}
-
 type stockRow struct {
 	name     string
 	asset    Asset
 	hasAsset bool
 	price    float64
 	hasPrice bool
+	live     bool // price comes from a quote, not the average cost
 }
 
 func stockRows(ctx *appContext) []stockRow {
-	quotes := make(map[string]cache.Symbol, len(ctx.symbols))
-	for _, symbol := range ctx.symbols {
-		quotes[strings.ToUpper(symbol.Name)] = symbol
-	}
-
+	quotes := quoteIndex(ctx.symbols)
 	rows := make([]stockRow, 0, len(ctx.assets))
 	for _, asset := range ctx.assets {
 		rows = append(rows, AssetToRow(asset, quotes))
@@ -153,200 +146,165 @@ func stockRows(ctx *appContext) []stockRow {
 }
 
 func AssetToRow(asset Asset, quotes map[string]cache.Symbol) stockRow {
-	stockRow := stockRow{
-		name:     truncate(asset.Name(), nameWidth),
+	row := stockRow{
+		name:     asset.Name(),
 		asset:    asset,
 		hasAsset: true,
-		price:    0,
-		hasPrice: false,
 	}
 
 	symbol := strings.ToUpper(strings.TrimSpace(asset.Symbol))
 	if symbol != "" {
 		if quote, ok := quotes[symbol]; ok {
-			stockRow.price = quote.Price
-			stockRow.hasPrice = true
+			row.price = quote.Price
+			row.hasPrice = true
+			row.live = true
 		}
 	}
-	if !stockRow.hasPrice && asset.AverageCost != 0 {
-		stockRow.price = asset.AverageCost
-		stockRow.hasPrice = true
+	if !row.hasPrice && asset.AverageCost != 0 {
+		row.price = asset.AverageCost
+		row.hasPrice = true
 	}
-
-	return stockRow
+	return row
 }
 
-func buildStocksTable(ctx *appContext) table.Model {
-	styles := table.DefaultStyles()
-	styles.Header = headerStyle.Padding(0, 1)
-	styles.Cell = lipgloss.NewStyle().Padding(0, 1)
-	styles.Selected = lipgloss.NewStyle().Background(lipgloss.Color("237")).Bold(true)
-
-	return table.New(
-		table.WithColumns(stockColumns(ctx.tr)),
-		table.WithRows(stockTableRows(ctx)),
-		table.WithFocused(true),
-		table.WithWidth(tableWidth),
-		table.WithHeight(max(2, ctx.height-7)),
-		table.WithStyles(styles),
-	)
-}
-
-func stockTableRows(ctx *appContext) []table.Row {
-	rows := stockRows(ctx)
-	result := make([]table.Row, 0, len(rows))
-	for _, row := range rows {
-		result = append(result, formatStockRow(row, ctx.tr))
+// gain returns the position's gain in R$ and as a return on cost.
+func (r stockRow) gain() (float64, float64, bool) {
+	if !r.hasAsset || r.asset.Quantity == 0 || !r.hasPrice {
+		return 0, 0, false
 	}
-	return result
+	value := r.price * float64(r.asset.Quantity)
+	gain := value - r.asset.TotalCost
+	pct := 0.0
+	if r.asset.TotalCost != 0 {
+		pct = 100 * gain / r.asset.TotalCost
+	}
+	return gain, pct, true
 }
 
-func formatStockRow(row stockRow, tr *i18n.Translator) table.Row {
-	if !row.hasAsset || row.asset.Quantity == 0 {
-		price := "-"
-		if row.hasPrice {
-			price = tr.FormatNumber(row.price)
+// holdingsCols sizes the table for the panel. Narrow panels drop the
+// average price (still shown on the edit screen) and the R$ gain so the
+// asset name keeps room.
+type holdingsCols struct {
+	name, gain int
+	wide       bool
+}
+
+func holdingsColumns(width int) holdingsCols {
+	c := holdingsCols{gain: holdingsGainNarrow}
+	fixed := holdingsClassWidth + holdingsQtyWidth + holdingsPriceWidth + c.gain + 4
+	if width >= holdingsWideThreshold {
+		c.gain, c.wide = holdingsGainWide, true
+		fixed = holdingsClassWidth + holdingsQtyWidth + 2*holdingsPriceWidth + c.gain + 5
+	}
+	c.name = max(holdingsMinNameWidth, width-fixed)
+	return c
+}
+
+// join drops the average-price cell (index 3) on narrow tables.
+func (c holdingsCols) join(sep string, cells ...string) string {
+	if !c.wide && len(cells) == 6 {
+		cells = append(cells[:3:3], cells[4:]...)
+	}
+	return strings.Join(cells, sep)
+}
+
+func (c holdingsCols) header(tr *i18n.Translator) string {
+	h := func(k i18n.Key, w int, right bool) string {
+		text := truncate(tr.T(k), w)
+		if right {
+			return padLeft(text, w)
 		}
-		return table.Row{row.name, "-", "-", "-", price, "-"}
+		return fit(text, w)
+	}
+	return faintStyle.Render(c.join(" ",
+		h(i18n.StocksColumnAsset, c.name, false),
+		h(i18n.StocksColumnClass, holdingsClassWidth, false),
+		h(i18n.StocksColumnQty, holdingsQtyWidth, true),
+		h(i18n.StocksColumnAvgPrice, holdingsPriceWidth, true),
+		h(i18n.StocksColumnPrice, holdingsPriceWidth, true),
+		h(i18n.OverviewGain, c.gain, true),
+	))
+}
+
+func (c holdingsCols) row(row stockRow, tr *i18n.Translator, selected bool) string {
+	base := textStyle
+	if selected {
+		base = base.Background(colorRowFocus)
+	}
+	cell := func(style lipgloss.Style, text string, w int, right bool) string {
+		text = truncate(text, w)
+		if right {
+			text = padLeft(text, w)
+		} else {
+			text = fit(text, w)
+		}
+		return style.Inherit(base).Render(text)
+	}
+	sep := base.Render(" ")
+
+	name := "  " + row.name
+	nameStyle := base
+	if selected {
+		name = "› " + row.name
+		nameStyle = accentStyle
 	}
 
-	asset := row.asset
-	averageCost := asset.TotalCost / float64(asset.Quantity)
-	price := "-"
-	variationText := "-"
+	qty, avg, price, gainText := "—", "—", "—", "—"
+	priceStyle := textStyle
+	gainStyle := faintStyle
+	if row.hasAsset && row.asset.Quantity > 0 {
+		qty = fmt.Sprintf("%d", row.asset.Quantity)
+		avg = tr.FormatNumber(row.asset.TotalCost / float64(row.asset.Quantity))
+	}
 	if row.hasPrice {
 		price = tr.FormatNumber(row.price)
-		variation := row.price*float64(asset.Quantity) - asset.TotalCost
-		pct := 0.0
-		if averageCost != 0 {
-			pct = 100 * row.price / averageCost
+		if !row.live {
+			priceStyle = mutedStyle
 		}
-		variationText = fmt.Sprintf("R$ %s (%s%%)", tr.FormatNumber(variation), tr.FormatNumber(pct))
 	}
-
-	class := translateClass(asset.Class)
-	return table.Row{
-		row.name,
-		class,
-		fmt.Sprintf("%d", asset.Quantity),
-		tr.FormatNumber(averageCost),
-		price,
-		variationText,
-	}
-}
-
-func headerStocks(tr *i18n.Translator) string {
-	var h strings.Builder
-	h.WriteString(titleStyle.Render(appName))
-	h.WriteString("\n")
-	h.WriteString(subtitleStyle.Render(tr.T(i18n.StocksSubtitle)))
-	h.WriteString("\n\n")
-	return h.String()
-}
-
-func (s *stocksScreen) renderTable(rows []stockRow) string {
-	columns := stockColumns(s.ctx.tr)
-	header := make([]string, len(columns))
-	for i, col := range columns {
-		inner := lipgloss.NewStyle().Width(col.Width).MaxWidth(col.Width).Inline(true).Render(col.Title)
-		header[i] = headerStyle.Padding(0, 1).Render(inner)
-	}
-
-	cursor := s.table.Cursor()
-	visible := s.table.Height()
-	if visible < 1 {
-		visible = len(rows)
-	}
-	start := 0
-	if cursor >= visible {
-		start = cursor - visible + 1
-	}
-	end := min(len(rows), start+visible)
-
-	lines := make([]string, 0, 1+end-start)
-	lines = append(lines, lipgloss.JoinHorizontal(lipgloss.Top, header...))
-	for i := start; i < end; i++ {
-		lines = append(lines, s.renderTableRow(rows[i], i == cursor))
-	}
-	return lipgloss.NewStyle().Height(visible + 1).Render(strings.Join(lines, "\n"))
-}
-
-func (s *stocksScreen) renderTableRow(row stockRow, selected bool) string {
-	values := formatStockRow(row, s.ctx.tr)
-	colored := row.hasAsset && row.asset.Quantity > 0 && row.hasPrice
-	positive := true
-	if colored && row.hasPrice {
-		variation := row.price*float64(row.asset.Quantity) - row.asset.TotalCost
-		positive = variation >= 0
-	}
-
-	cells := make([]string, len(values))
-	for i, value := range values {
-		inner := lipgloss.NewStyle().Width(stockColumnWidths[i]).MaxWidth(stockColumnWidths[i]).Inline(true).Render(value)
-		style := lipgloss.NewStyle()
-		isVariation := i == len(values)-1
-		switch {
-		case selected && isVariation && colored && positive:
-			style = selectedPositiveStyle
-		case selected && isVariation && colored:
-			style = selectedNegativeStyle
-		case selected:
-			style = selectedStyle
-		case isVariation && colored && positive:
-			style = positiveStyle
-		case isVariation && colored:
-			style = negativeStyle
+	if gain, pct, ok := row.gain(); ok {
+		gainStyle = signedStyle(gain)
+		gainText = formatPct(tr, pct)
+		if c.wide {
+			gainText = formatSigned(tr, gain) + "  " + gainText
 		}
-		cells[i] = style.Padding(0, 1).Render(inner)
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, cells...)
-}
 
-func (s *stocksScreen) renderTotalRow() string {
-	tr := s.ctx.tr
-	var (
-		totalCost  float64
-		totalValue float64
-		matched    bool
+	return c.join(sep,
+		cell(nameStyle, name, c.name, false),
+		cell(mutedStyle, translateClass(row.asset.Class), holdingsClassWidth, false),
+		cell(textStyle, qty, holdingsQtyWidth, true),
+		cell(mutedStyle, avg, holdingsPriceWidth, true),
+		cell(priceStyle, price, holdingsPriceWidth, true),
+		cell(gainStyle, gainText, c.gain, true),
 	)
-	for _, row := range stockRows(s.ctx) {
+}
+
+func (c holdingsCols) total(rows []stockRow, tr *i18n.Translator, width int) string {
+	var cost, value float64
+	for _, row := range rows {
 		if !row.hasAsset || row.asset.Quantity == 0 {
 			continue
 		}
-		matched = true
-		totalCost += row.asset.TotalCost
+		cost += row.asset.TotalCost
 		if row.hasPrice {
-			totalValue += row.price * float64(row.asset.Quantity)
+			value += row.price * float64(row.asset.Quantity)
 		} else {
-			totalValue += row.asset.TotalCost
+			value += row.asset.TotalCost
 		}
 	}
-
-	values := []string{tr.T(i18n.StocksTotal), "-", "-", "-", "-", "-"}
-	variationStyle := totalStyle
-	if matched {
-		totalPrice := totalValue
-		variation := totalValue - totalCost
-		pct := 0.0
-		if totalCost != 0 {
-			pct = 100 * totalValue / totalCost
-		}
-		values[4] = tr.FormatNumber(totalPrice)
-		values[5] = fmt.Sprintf("R$ %s (%s%%)", tr.FormatNumber(variation), tr.FormatNumber(pct))
-		variationStyle = totalStyle.Inherit(positiveStyle)
-		if variation < 0 {
-			variationStyle = totalStyle.Inherit(negativeStyle)
-		}
+	gain := value - cost
+	pct := 0.0
+	if cost != 0 {
+		pct = 100 * gain / cost
 	}
-
-	cells := make([]string, len(values))
-	for i, value := range values {
-		inner := lipgloss.NewStyle().Width(stockColumnWidths[i]).MaxWidth(stockColumnWidths[i]).Inline(true).Render(value)
-		style := totalStyle
-		if i == len(values)-1 {
-			style = variationStyle
-		}
-		cells[i] = style.Padding(0, 1).Render(inner)
+	gainText := formatPct(tr, pct)
+	if c.wide {
+		gainText = formatSigned(tr, gain) + "  " + gainText
 	}
-	return lipgloss.JoinHorizontal(lipgloss.Top, cells...)
+	// The portfolio value sits beside its label, not under the unit price
+	// column, so it never reads as a sum of prices.
+	left := fit("  "+tr.T(i18n.StocksTotal)+"  R$ "+tr.FormatNumber(value), width-c.gain-1)
+	return strongStyle.Render(left) + " " +
+		signedStyle(gain).Bold(true).Render(padLeft(gainText, c.gain))
 }

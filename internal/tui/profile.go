@@ -47,7 +47,7 @@ type profileScreen struct {
 func newProfileScreen(ctx *appContext) *profileScreen {
 	screen := &profileScreen{
 		ctx:  ctx,
-		list: buildProfileMenu(ctx.tr, ctx.width, max(1, ctx.height-5)),
+		list: buildProfileMenu(ctx, frameLayout(ctx).mainInner, len(portfolio.Profiles)),
 		keys: newBindings(ctx.tr),
 	}
 	screen.setProfile(ctx.profile)
@@ -78,7 +78,7 @@ func (s *profileScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		}
 		return s, navigateTo(screenMainMenu)
 	case tea.WindowSizeMsg:
-		s.list.SetSize(msg.Width, max(1, msg.Height-5))
+		s.list.SetSize(frameLayout(s.ctx).mainInner, len(portfolio.Profiles))
 		return s, nil
 	case tea.KeyMsg:
 		switch {
@@ -107,20 +107,39 @@ func (s *profileScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	return s, cmd
 }
 
+func (s *profileScreen) Title() string { return s.ctx.tr.T(i18n.ProfileSubtitle) }
+
 func (s *profileScreen) View() string {
-	var b strings.Builder
-	b.WriteString(headerProfile(s.ctx.tr))
-	b.WriteString(s.list.View())
-	b.WriteString("\n")
+	lines := append([]string{""}, strings.Split(s.list.View(), "\n")...)
+	rows, ok := s.previewRows()
+	if ok {
+		l := frameLayout(s.ctx)
+		lines = append(lines,
+			faintStyle.Render(strings.Repeat("─", l.mainInner)),
+			allocationHeader(s.ctx.tr, l.mainInner),
+		)
+		lines = append(lines, renderAllocationBars(rows, l.mainInner, -1, false)...)
+	}
 	switch {
 	case s.saving:
-		b.WriteString(s.ctx.tr.T(i18n.ProfileSaving))
-		b.WriteString("\n")
+		lines = append(lines, "", mutedStyle.Render(s.ctx.tr.T(i18n.ProfileSaving)))
 	case s.err != nil:
-		b.WriteString(errorStyle.Render(s.err.Error()))
-		b.WriteString("\n")
+		lines = append(lines, "", errorStyle.Render(s.err.Error()))
 	}
-	return b.String()
+	if !ok {
+		return strings.Join(lines, "\n")
+	}
+	return pinBottom(lines, frameLayout(s.ctx).mainInnerLines, nextContributionLine(rows, s.ctx.tr))
+}
+
+// previewRows returns the user's current allocation against the highlighted
+// profile's targets, so switching profiles is an informed choice.
+func (s *profileScreen) previewRows() ([]allocationRow, bool) {
+	item, ok := s.list.SelectedItem().(profileOption)
+	if !ok || len(s.ctx.assets) == 0 || s.ctx.loading {
+		return nil, false
+	}
+	return allocationRows(s.ctx.assets, s.ctx.symbols, item.profile, s.ctx.tr), true
 }
 
 func (s *profileScreen) ShortHelp() []key.Binding {
@@ -135,31 +154,39 @@ func (s *profileScreen) FullHelp() [][]key.Binding {
 	}
 }
 
-type profileDelegate struct{}
+// profileDelegate marks the cursor row and labels the user's active profile.
+type profileDelegate struct {
+	ctx *appContext
+}
 
-func (profileDelegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
+func (d profileDelegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 	option, ok := item.(profileOption)
 	if !ok {
 		return
 	}
+	suffix := ""
+	if option.profile == portfolio.NormalizeProfile(d.ctx.profile) {
+		suffix = " · " + d.ctx.tr.T(i18n.ProfileCurrent)
+	}
 	if index == m.Index() {
-		_, _ = fmt.Fprint(w, menuSelectedStyle.Render("> "+option.label))
+		_, _ = fmt.Fprint(w, focusRow("› "+option.label+suffix, m.Width()))
 		return
 	}
-	_, _ = fmt.Fprint(w, menuItemStyle.Render(option.label))
+	_, _ = fmt.Fprint(w, textStyle.Render("  "+option.label)+mutedStyle.Render(suffix))
 }
 
 func (profileDelegate) Height() int                             { return 1 }
 func (profileDelegate) Spacing() int                            { return 0 }
 func (profileDelegate) Update(_ tea.Msg, _ *list.Model) tea.Cmd { return nil }
 
-func buildProfileMenu(tr *i18n.Translator, width, height int) list.Model {
+func buildProfileMenu(ctx *appContext, width, height int) list.Model {
+	tr := ctx.tr
 	items := make([]list.Item, 0, len(portfolio.Profiles))
 	for _, profile := range portfolio.Profiles {
 		items = append(items, profileOption{profile: profile, label: profileLabel(tr, profile)})
 	}
 
-	menu := list.New(items, profileDelegate{}, width, height)
+	menu := list.New(items, profileDelegate{ctx: ctx}, width, height)
 	menu.SetShowTitle(false)
 	menu.SetShowFilter(false)
 	menu.SetFilteringEnabled(false)
@@ -168,13 +195,4 @@ func buildProfileMenu(tr *i18n.Translator, width, height int) list.Model {
 	menu.SetShowHelp(false)
 	menu.DisableQuitKeybindings()
 	return menu
-}
-
-func headerProfile(tr *i18n.Translator) string {
-	var h strings.Builder
-	h.WriteString(titleStyle.Render(appName))
-	h.WriteString("\n")
-	h.WriteString(subtitleStyle.Render(tr.T(i18n.ProfileSubtitle)))
-	h.WriteString("\n\n")
-	return h.String()
 }

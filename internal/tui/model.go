@@ -6,6 +6,7 @@ import (
 	"github.com/arthurschuelter/plutus/internal/portfolio"
 	"github.com/charmbracelet/bubbles/help"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 const appName = "Plutus"
@@ -34,6 +35,7 @@ type appContext struct {
 type screenModel interface {
 	help.KeyMap
 	Init() tea.Cmd
+	Title() string
 	Update(tea.Msg) (screenModel, tea.Cmd)
 	View() string
 }
@@ -134,9 +136,10 @@ func New(apiURL string, tr *i18n.Translator) Model {
 
 func newHelp() help.Model {
 	h := help.New()
-	h.Styles.ShortKey = footerStyle
-	h.Styles.ShortDesc = footerStyle
-	h.Styles.ShortSeparator = footerStyle
+	h.ShortSeparator = "  "
+	h.Styles.ShortKey = footerKey
+	h.Styles.ShortDesc = footerDesc
+	h.Styles.ShortSeparator = footerSep
 	return h
 }
 
@@ -262,7 +265,28 @@ func (m Model) updateCurrent(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
+// View lays out the frame: a navigation sidebar beside the active screen's
+// panel, with key help on the last line. Before a user is chosen the user
+// picker takes the whole frame.
 func (m Model) View() string {
 	current := m.screens[m.screen]
-	return current.View() + m.help.View(current) + "\n"
+	l := frameLayout(m.ctx)
+
+	var body string
+	switch {
+	case m.screen == screenUser && m.ctx.startup:
+		body = panel(appName+" · "+current.Title(), current.View(), l.width, l.body, true)
+	default:
+		menu := m.screens[screenMainMenu].(*mainMenuScreen)
+		content := ""
+		if m.screen == screenMainMenu {
+			content = menu.frame(l)
+		} else {
+			content = panel(current.Title(), current.View(), l.main, l.body, true)
+		}
+		body = lipgloss.JoinHorizontal(lipgloss.Top, menu.sidebar(l, m.screen), content)
+	}
+	// No trailing newline: the frame is exactly the terminal height, and an
+	// extra line would scroll the top border off screen.
+	return body + "\n " + m.help.View(current)
 }

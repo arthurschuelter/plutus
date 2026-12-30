@@ -195,7 +195,7 @@ func TestLoadsAssetsFromAPI(t *testing.T) {
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
 
 	view := model.View()
-	for _, want := range []string{"Listing all stocks", "PETR4", "HGLG11", "FII", "12.00"} {
+	for _, want := range []string{"Holdings (", "PETR4", "HGLG11", "FII", "12.00"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("stocks view missing %q:\n%s", want, view)
 		}
@@ -214,34 +214,34 @@ func TestScreenNavigation(t *testing.T) {
 	}
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // user -> menu
 
-	if got := model.View(); !strings.Contains(got, "Portfolio navigator") {
+	if got := model.View(); !strings.Contains(got, "Overview") {
 		t.Fatalf("expected main menu:\n%s", got)
 	}
-	if got := model.View(); !strings.Contains(got, "Profile: Balanced") {
+	if got := model.View(); !strings.Contains(got, "Allocation · Balanced") {
 		t.Fatalf("expected default balanced profile:\n%s", got)
 	}
 
 	// Main menu -> stocks -> menu.
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
-	if got := model.View(); !strings.Contains(got, "Listing all stocks") {
+	if got := model.View(); !strings.Contains(got, "Holdings (") {
 		t.Fatalf("expected stocks screen:\n%s", got)
 	}
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEsc})
-	if got := model.View(); !strings.Contains(got, "Portfolio navigator") {
+	if got := model.View(); !strings.Contains(got, "Overview") {
 		t.Fatalf("expected main menu:\n%s", got)
 	}
 
 	// Menu -> allocation.
 	model = press(t, model, keyRune('j'))
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
-	if got := model.View(); !strings.Contains(got, "Portfolio allocation by class") {
+	if got := model.View(); !strings.Contains(got, "assets: ") {
 		t.Fatalf("expected allocation screen:\n%s", got)
 	}
 
 	// Second group -> detail, carrying the selection over.
 	model = press(t, model, keyRune('j'))
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
-	if got := model.View(); !strings.Contains(got, "Assets in group") || !strings.Contains(got, "FIIs") {
+	if got := model.View(); !strings.Contains(got, "Allocation › FIIs") {
 		t.Fatalf("expected allocation detail for FIIs:\n%s", got)
 	}
 	if got := model.View(); !strings.Contains(got, "HGLG11") {
@@ -250,11 +250,11 @@ func TestScreenNavigation(t *testing.T) {
 
 	// Detail -> allocation -> menu.
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEsc})
-	if got := model.View(); !strings.Contains(got, "Portfolio allocation by class") {
+	if got := model.View(); !strings.Contains(got, "assets: ") {
 		t.Fatalf("expected allocation screen after back:\n%s", got)
 	}
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEsc})
-	if got := model.View(); !strings.Contains(got, "Portfolio navigator") {
+	if got := model.View(); !strings.Contains(got, "Overview") {
 		t.Fatalf("expected main menu after back:\n%s", got)
 	}
 }
@@ -299,7 +299,7 @@ func TestEditAssetQuantity(t *testing.T) {
 	if update.Symbol != "PETR4" || update.Quantity == nil || *update.Quantity != 11 || update.TotalCost != nil || update.Price != nil || update.AveragePrice != nil {
 		t.Fatalf("update = %+v", update)
 	}
-	if got := model.View(); !strings.Contains(got, "Listing all stocks") {
+	if got := model.View(); !strings.Contains(got, "Holdings (") {
 		t.Fatalf("expected stocks screen after save:\n%s", got)
 	}
 }
@@ -333,7 +333,7 @@ func TestEditAssetFixedIncomeValue(t *testing.T) {
 		update.AveragePrice == nil || *update.AveragePrice != 900 || update.Quantity != nil {
 		t.Fatalf("update = %+v", update)
 	}
-	if got := model.View(); !strings.Contains(got, "Listing all stocks") || !strings.Contains(got, "1,100.00") {
+	if got := model.View(); !strings.Contains(got, "Holdings (") || !strings.Contains(got, "1,100.00") {
 		t.Fatalf("expected stocks screen with updated price:\n%s", got)
 	}
 }
@@ -368,7 +368,7 @@ func TestEditAssetTypeReplacesValue(t *testing.T) {
 	if update.Price == nil || *update.Price != 8030 || update.AveragePrice == nil || *update.AveragePrice != 7900 {
 		t.Fatalf("update = %+v", update)
 	}
-	if got := model.View(); !strings.Contains(got, "Listing all stocks") {
+	if got := model.View(); !strings.Contains(got, "Holdings (") {
 		t.Fatalf("expected stocks screen after save:\n%s", got)
 	}
 }
@@ -393,7 +393,7 @@ func TestEditAssetTypeReplacesQuantity(t *testing.T) {
 	if update.Quantity == nil || *update.Quantity != 25 {
 		t.Fatalf("update = %+v", update)
 	}
-	if got := model.View(); !strings.Contains(got, "Listing all stocks") {
+	if got := model.View(); !strings.Contains(got, "Holdings (") {
 		t.Fatalf("expected stocks screen after save:\n%s", got)
 	}
 }
@@ -427,7 +427,7 @@ func TestEditAssetInvestedValue(t *testing.T) {
 		update.TotalCost == nil || *update.TotalCost != 250 || update.Price != nil || update.AveragePrice != nil {
 		t.Fatalf("update = %+v", update)
 	}
-	if got := model.View(); !strings.Contains(got, "Listing all stocks") || !strings.Contains(got, "25.00") {
+	if got := model.View(); !strings.Contains(got, "Holdings (") || !strings.Contains(got, "25.00") {
 		t.Fatalf("expected stocks screen with recalculated avg price:\n%s", got)
 	}
 }
@@ -462,7 +462,7 @@ func TestLiquidateFixedIncomeAsset(t *testing.T) {
 	if update.Symbol != "CDB Demo" || !update.Liquidate || update.Quantity != nil || update.Price != nil || update.AveragePrice != nil {
 		t.Fatalf("update = %+v", update)
 	}
-	if got := model.View(); !strings.Contains(got, "Listing all stocks") || strings.Contains(got, "CDB DEMO") {
+	if got := model.View(); !strings.Contains(got, "Holdings (") || strings.Contains(got, "CDB DEMO") {
 		t.Fatalf("expected stocks screen without liquidated asset:\n%s", got)
 	}
 }
@@ -482,7 +482,7 @@ func TestEditAssetValidationAndCancel(t *testing.T) {
 	}
 
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEsc})
-	if got := model.View(); !strings.Contains(got, "Listing all stocks") {
+	if got := model.View(); !strings.Contains(got, "Holdings (") {
 		t.Fatalf("expected stocks screen after cancel:\n%s", got)
 	}
 	if len(stub.updates) != 0 {
@@ -505,7 +505,7 @@ func TestQuit(t *testing.T) {
 func TestProfileSelectionAndSwitch(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 
-	if got := model.View(); !strings.Contains(got, "Profile: Balanced") {
+	if got := model.View(); !strings.Contains(got, "Allocation · Balanced") {
 		t.Fatalf("expected balanced profile by default:\n%s", got)
 	}
 
@@ -514,7 +514,7 @@ func TestProfileSelectionAndSwitch(t *testing.T) {
 	model = press(t, model, keyRune('j'))
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
 	view := model.View()
-	for _, want := range []string{"Choose an investor profile", "Conservative", "Balanced", "Aggressive"} {
+	for _, want := range []string{"Investor profile", "Conservative", "Balanced", "Aggressive"} {
 		if !strings.Contains(view, want) {
 			t.Fatalf("profile screen missing %q:\n%s", want, view)
 		}
@@ -523,7 +523,7 @@ func TestProfileSelectionAndSwitch(t *testing.T) {
 	// Balanced is selected by default; move to Conservative.
 	model = press(t, model, keyRune('k'))
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
-	if got := model.View(); !strings.Contains(got, "Profile: Conservative") {
+	if got := model.View(); !strings.Contains(got, "Allocation · Conservative") {
 		t.Fatalf("expected conservative profile on menu:\n%s", got)
 	}
 	if len(stub.profileUpdates) != 1 {
@@ -535,7 +535,7 @@ func TestProfileSelectionAndSwitch(t *testing.T) {
 
 	// Reopening the profile screen highlights the persisted profile.
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
-	if got := model.View(); !strings.Contains(got, "> Conservative") {
+	if got := model.View(); !strings.Contains(got, "› Conservative") {
 		t.Fatalf("expected conservative selected:\n%s", got)
 	}
 }
@@ -543,10 +543,10 @@ func TestProfileSelectionAndSwitch(t *testing.T) {
 func TestUserSelectionAndSwitch(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 
-	if got := model.View(); !strings.Contains(got, "User: Arthur") {
+	if got := model.View(); !strings.Contains(got, "Arthur") {
 		t.Fatalf("expected Arthur on menu:\n%s", got)
 	}
-	if got := model.View(); !strings.Contains(got, "Profile: Balanced") {
+	if got := model.View(); !strings.Contains(got, "Allocation · Balanced") {
 		t.Fatalf("expected Arthur's balanced profile on menu:\n%s", got)
 	}
 
@@ -565,10 +565,10 @@ func TestUserSelectionAndSwitch(t *testing.T) {
 	// Arthur is selected by default; move to Luiza.
 	model = press(t, model, keyRune('j'))
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
-	if got := model.View(); !strings.Contains(got, "User: Luiza") {
+	if got := model.View(); !strings.Contains(got, "Luiza") {
 		t.Fatalf("expected Luiza on menu:\n%s", got)
 	}
-	if got := model.View(); !strings.Contains(got, "Profile: Aggressive") {
+	if got := model.View(); !strings.Contains(got, "Allocation · Aggressive") {
 		t.Fatalf("expected Luiza's aggressive profile on menu:\n%s", got)
 	}
 	if stub.assets != 2 || stub.luiza != 1 {
@@ -595,10 +595,10 @@ func TestProfileUpdateFailureKeepsProfile(t *testing.T) {
 	model = press(t, model, keyRune('k'))
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
 
-	if got := model.View(); !strings.Contains(got, "Choose an investor profile") || !strings.Contains(got, "update profile") {
+	if got := model.View(); !strings.Contains(got, "Investor profile") || !strings.Contains(got, "update profile") {
 		t.Fatalf("expected profile screen with error:\n%s", got)
 	}
-	if got := model.View(); strings.Contains(got, "Profile: Conservative") {
+	if got := model.View(); strings.Contains(got, "Allocation · Conservative") {
 		t.Fatalf("profile should not change on failure:\n%s", got)
 	}
 }

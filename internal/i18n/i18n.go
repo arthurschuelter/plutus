@@ -88,14 +88,23 @@ const (
 	EditAssetInvalidInvestedValue Key = "edit_asset.invalid_invested_value"
 	EditAssetLiquidatePrompt      Key = "edit_asset.liquidate_prompt"
 	EditAssetLiquidateHint        Key = "edit_asset.liquidate_hint"
+	OverviewTotal                 Key = "overview.total"
+	OverviewInvested              Key = "overview.invested"
+	OverviewGain                  Key = "overview.gain"
+	OverviewNext                  Key = "overview.next"
+	OverviewOnTarget              Key = "overview.on_target"
+	AllocationAssetCount          Key = "allocation.asset_count"
+	AllocationColumnNow           Key = "allocation.column.now"
+	AllocationColumnGoal          Key = "allocation.column.goal"
+	ProfileCurrent                Key = "profile.current"
 )
 
 var messages = map[Locale]map[Key]string{
 	LocaleEN: {
-		MainMenuSubtitle:              "Portfolio navigator",
-		StocksName:                    "Stocks",
+		MainMenuSubtitle:              "Overview",
+		StocksName:                    "Holdings",
 		MainMenuQuit:                  "Quit",
-		StocksSubtitle:                "Listing all stocks",
+		StocksSubtitle:                "Holdings",
 		StocksColumnAsset:             "Asset",
 		StocksColumnClass:             "Class",
 		StocksColumnQty:               "Qty",
@@ -107,14 +116,14 @@ var messages = map[Locale]map[Key]string{
 		StocksTotal:                   "Total",
 		StocksFixedIncome:             "Fixed Income",
 		AllocationName:                "Allocation",
-		AllocationSubtitle:            "Portfolio allocation by class",
+		AllocationSubtitle:            "Allocation",
 		AllocationTotal:               "Total",
 		AllocationTarget:              "Target",
 		UserSubtitle:                  "Choose a user",
 		UserName:                      "User",
 		UsersLoading:                  "Loading users...",
 		UsersEmpty:                    "No users found.",
-		ProfileSubtitle:               "Choose an investor profile",
+		ProfileSubtitle:               "Investor profile",
 		ProfileName:                   "Profile",
 		ProfileSaving:                 "Saving...",
 		MainMenuUser:                  "Switch user",
@@ -161,12 +170,21 @@ var messages = map[Locale]map[Key]string{
 		EditAssetInvalidInvestedValue: "Invalid invested value",
 		EditAssetLiquidatePrompt:      "Liquidate this fixed income asset and remove it from the portfolio?",
 		EditAssetLiquidateHint:        "Press enter to confirm or esc to cancel.",
+		OverviewTotal:                 "Total value",
+		OverviewInvested:              "Invested",
+		OverviewGain:                  "Gain",
+		OverviewNext:                  "Next contribution",
+		OverviewOnTarget:              "Every class is within 1 pt of its target.",
+		AllocationAssetCount:          "assets: %d",
+		AllocationColumnNow:           "now",
+		AllocationColumnGoal:          "target",
+		ProfileCurrent:                "current",
 	},
 	LocalePTBR: {
-		MainMenuSubtitle:              "Navegador de portfólio",
-		StocksName:                    "Ações",
+		MainMenuSubtitle:              "Visão geral",
+		StocksName:                    "Carteira",
 		MainMenuQuit:                  "Sair",
-		StocksSubtitle:                "Listando todas as ações",
+		StocksSubtitle:                "Carteira",
 		StocksColumnAsset:             "Ativo",
 		StocksColumnClass:             "Classe",
 		StocksColumnQty:               "Qtd",
@@ -178,14 +196,14 @@ var messages = map[Locale]map[Key]string{
 		StocksTotal:                   "Total",
 		StocksFixedIncome:             "Renda Fixa",
 		AllocationName:                "Alocação",
-		AllocationSubtitle:            "Alocação do portfólio por classe",
+		AllocationSubtitle:            "Alocação",
 		AllocationTotal:               "Total",
 		AllocationTarget:              "Meta",
 		UserSubtitle:                  "Escolha um usuário",
 		UserName:                      "Usuário",
 		UsersLoading:                  "Carregando usuários...",
 		UsersEmpty:                    "Nenhum usuário encontrado.",
-		ProfileSubtitle:               "Escolha um perfil de investidor",
+		ProfileSubtitle:               "Perfil de investidor",
 		ProfileName:                   "Perfil",
 		ProfileSaving:                 "Salvando...",
 		MainMenuUser:                  "Trocar usuário",
@@ -232,6 +250,15 @@ var messages = map[Locale]map[Key]string{
 		EditAssetInvalidInvestedValue: "Valor investido inválido",
 		EditAssetLiquidatePrompt:      "Liquidar este ativo de renda fixa e removê-lo do portfólio?",
 		EditAssetLiquidateHint:        "Pressione enter para confirmar ou esc para cancelar.",
+		OverviewTotal:                 "Patrimônio",
+		OverviewInvested:              "Investido",
+		OverviewGain:                  "Resultado",
+		OverviewNext:                  "Próximo aporte",
+		OverviewOnTarget:              "Todas as classes estão a 1 pt da meta.",
+		AllocationAssetCount:          "ativos: %d",
+		AllocationColumnNow:           "atual",
+		AllocationColumnGoal:          "meta",
+		ProfileCurrent:                "atual",
 	},
 }
 

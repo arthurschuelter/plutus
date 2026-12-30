@@ -18,7 +18,7 @@ func main() {
 
 	tr := i18n.New(cfg.locale)
 	m := tui.New(cfg.apiURL, tr)
-	p := tea.NewProgram(m)
+	p := tea.NewProgram(m, tea.WithAltScreen())
 	if _, err := p.Run(); err != nil {
 		log.Fatal(err)
 	}

@@ -26,13 +26,13 @@ func TestParseLocale(t *testing.T) {
 
 func TestTranslatorLookup(t *testing.T) {
 	pt := New(LocalePTBR)
-	if got := pt.T(StocksName); got != "Ações" {
-		t.Errorf("pt stocks = %q, want %q", got, "Ações")
+	if got := pt.T(StocksName); got != "Carteira" {
+		t.Errorf("pt stocks = %q, want %q", got, "Carteira")
 	}
 
 	en := New(LocaleEN)
-	if got := en.T(StocksName); got != "Stocks" {
-		t.Errorf("en stocks = %q, want %q", got, "Stocks")
+	if got := en.T(StocksName); got != "Holdings" {
+		t.Errorf("en stocks = %q, want %q", got, "Holdings")
 	}
 
 	fallback := New(Locale("xx"))

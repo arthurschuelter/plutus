@@ -88,19 +88,21 @@ func (s *userScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	return s, cmd
 }
 
+func (s *userScreen) Title() string { return s.ctx.tr.T(i18n.UserSubtitle) }
+
 func (s *userScreen) View() string {
 	var b strings.Builder
-	b.WriteString(headerUser(s.ctx.tr))
+	b.WriteString("\n")
 
 	switch {
 	case s.ctx.loading:
-		b.WriteString(s.ctx.tr.T(i18n.UsersLoading))
+		b.WriteString(mutedStyle.Render(s.ctx.tr.T(i18n.UsersLoading)))
 		b.WriteString("\n")
 	case s.ctx.err != nil:
 		b.WriteString(errorStyle.Render(s.ctx.err.Error()))
 		b.WriteString("\n")
 	case len(s.ctx.users) == 0:
-		b.WriteString(s.ctx.tr.T(i18n.UsersEmpty))
+		b.WriteString(mutedStyle.Render(s.ctx.tr.T(i18n.UsersEmpty)))
 		b.WriteString("\n")
 	default:
 		b.WriteString(s.list.View())
@@ -128,15 +130,15 @@ func (userDelegate) Render(w io.Writer, m list.Model, index int, item list.Item)
 	if !ok {
 		return
 	}
-	label := option.user.Name
+	profile := ""
 	if option.profile != "" {
-		label += " (" + option.profile + ")"
+		profile = " (" + option.profile + ")"
 	}
 	if index == m.Index() {
-		_, _ = fmt.Fprint(w, menuSelectedStyle.Render("> "+label))
+		_, _ = fmt.Fprint(w, focusRow("› "+option.user.Name+profile, m.Width()))
 		return
 	}
-	_, _ = fmt.Fprint(w, menuItemStyle.Render(label))
+	_, _ = fmt.Fprint(w, textStyle.Render("  "+option.user.Name)+faintStyle.Render(profile))
 }
 
 func (userDelegate) Height() int                             { return 1 }
@@ -161,13 +163,4 @@ func buildUserMenu(users []portfolio.User, tr *i18n.Translator, width, height in
 	menu.SetShowHelp(false)
 	menu.DisableQuitKeybindings()
 	return menu
-}
-
-func headerUser(tr *i18n.Translator) string {
-	var h strings.Builder
-	h.WriteString(titleStyle.Render(appName))
-	h.WriteString("\n")
-	h.WriteString(subtitleStyle.Render(tr.T(i18n.UserSubtitle)))
-	h.WriteString("\n\n")
-	return h.String()
 }

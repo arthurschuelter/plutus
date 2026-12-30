@@ -353,12 +353,15 @@ func (s *editAssetScreen) buildUpdate() (portfolio.AssetUpdate, bool) {
 	return update, true
 }
 
+func (s *editAssetScreen) Title() string {
+	return s.ctx.tr.T(i18n.EditAssetSubtitle) + " › " + s.asset.Name()
+}
+
 func (s *editAssetScreen) View() string {
 	var b strings.Builder
-	b.WriteString(headerEditAsset(s.ctx.tr))
 	fixed := isFixedIncome(s.asset.Class)
 
-	fmt.Fprintf(&b, "%s (%s)\n", s.asset.Name(), translateClass(s.asset.Class))
+	b.WriteString(strongStyle.Render(s.asset.Name()) + mutedStyle.Render("  "+translateClass(s.asset.Class)) + "\n")
 	if fixed {
 		b.WriteString("\n")
 		b.WriteString(s.renderField(s.ctx.tr.T(i18n.EditAssetPrice), s.input.View(), s.focus == 0))
@@ -366,7 +369,7 @@ func (s *editAssetScreen) View() string {
 		b.WriteString(s.renderField(s.ctx.tr.T(i18n.EditAssetAveragePrice), s.avgInput.View(), s.focus == 1))
 		b.WriteString("\n")
 	} else {
-		fmt.Fprintf(&b, "%s: %d\n\n", s.ctx.tr.T(i18n.EditAssetCurrentQuantity), s.asset.Quantity)
+		b.WriteString(mutedStyle.Render(fmt.Sprintf("%s: %d", s.ctx.tr.T(i18n.EditAssetCurrentQuantity), s.asset.Quantity)) + "\n\n")
 		b.WriteString(s.renderField(s.ctx.tr.T(i18n.EditAssetQuantity), s.input.View(), s.focus == 0))
 		b.WriteString("\n")
 		b.WriteString(s.renderField(s.ctx.tr.T(i18n.EditAssetInvestedValue), s.avgInput.View(), s.focus == 1))
@@ -375,26 +378,25 @@ func (s *editAssetScreen) View() string {
 
 	switch {
 	case s.saving:
-		b.WriteString(s.ctx.tr.T(i18n.EditAssetSaving))
+		b.WriteString("\n" + mutedStyle.Render(s.ctx.tr.T(i18n.EditAssetSaving)))
 		b.WriteString("\n")
 	case s.liquidateConfirm:
-		b.WriteString(errorStyle.Render(s.ctx.tr.T(i18n.EditAssetLiquidatePrompt)))
+		b.WriteString("\n" + errorStyle.Bold(true).Render(s.ctx.tr.T(i18n.EditAssetLiquidatePrompt)))
 		b.WriteString("\n")
-		b.WriteString(subtitleStyle.Render(s.ctx.tr.T(i18n.EditAssetLiquidateHint)))
+		b.WriteString(mutedStyle.Render(s.ctx.tr.T(i18n.EditAssetLiquidateHint)))
 		b.WriteString("\n")
 	case s.err != nil:
-		b.WriteString(errorStyle.Render(s.err.Error()))
+		b.WriteString("\n" + errorStyle.Render(s.err.Error()))
 		b.WriteString("\n")
 	}
 	return b.String()
 }
 
 func (s *editAssetScreen) renderField(label, value string, focused bool) string {
-	prefix := "  "
 	if focused {
-		prefix = "> "
+		return accentStyle.Render("› "+label+": ") + value
 	}
-	return fmt.Sprintf("%s%s: %s", prefix, label, value)
+	return mutedStyle.Render("  "+label+": ") + value
 }
 
 func (s *editAssetScreen) ShortHelp() []key.Binding {
@@ -468,13 +470,4 @@ func parseEditValue(raw string) (float64, bool) {
 		return 0, false
 	}
 	return math.Round(value*100) / 100, true
-}
-
-func headerEditAsset(tr *i18n.Translator) string {
-	var h strings.Builder
-	h.WriteString(titleStyle.Render(appName))
-	h.WriteString("\n")
-	h.WriteString(subtitleStyle.Render(tr.T(i18n.EditAssetSubtitle)))
-	h.WriteString("\n\n")
-	return h.String()
 }

@@ -12,12 +12,10 @@ import (
 )
 
 const (
-	allocationDetailAssetWidth  = 24
-	allocationDetailQtyWidth    = 6
-	allocationDetailValueWidth  = 16
-	allocationDetailShareWidth  = 12
-	allocationDetailTargetWidth = 12
-	allocationDetailGap         = "  "
+	allocationDetailAssetWidth = 24
+	allocationDetailQtyWidth   = 6
+	allocationDetailValueWidth = 16
+	allocationDetailShareWidth = 8
 )
 
 type allocationDetailScreen struct {
@@ -54,28 +52,20 @@ func (s *allocationDetailScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	return s, nil
 }
 
+func (s *allocationDetailScreen) Title() string {
+	return s.ctx.tr.T(i18n.AllocationSubtitle) + " › " + allocationGroupName(s.ctx.tr, s.group)
+}
+
 func (s *allocationDetailScreen) View() string {
-	var b strings.Builder
-	b.WriteString(headerAllocationDetail(s.ctx.tr, s.group))
-
-	rows := allocationGroupAssets(s.ctx.assets, s.ctx.symbols, s.group, s.ctx.tr)
-	if s.ctx.loading {
-		b.WriteString(s.ctx.tr.T(i18n.StocksLoading))
-		b.WriteString("\n")
-	} else if s.ctx.err != nil {
-		b.WriteString(errorStyle.Render(s.ctx.err.Error()))
-		b.WriteString("\n")
-	} else if len(rows) == 0 {
-		b.WriteString(s.ctx.tr.T(i18n.AllocationEmpty))
-		b.WriteString("\n")
-	} else {
-		b.WriteString(s.renderTable(rows))
-		b.WriteString("\n")
-		b.WriteString(s.renderTotal(rows))
-		b.WriteString("\n")
+	if line, ok := statusLine(s.ctx); ok {
+		return line
 	}
-
-	return b.String()
+	rows := allocationGroupAssets(s.ctx.assets, s.ctx.symbols, s.group, s.ctx.tr)
+	if len(rows) == 0 {
+		return mutedStyle.Render(s.ctx.tr.T(i18n.AllocationEmpty))
+	}
+	l := frameLayout(s.ctx)
+	return s.renderTable(rows, l.mainInner) + "\n" + s.renderTotal(rows, l.mainInner)
 }
 
 func (s *allocationDetailScreen) ShortHelp() []key.Binding {
@@ -136,90 +126,67 @@ func allocationGroupAssets(assets []Asset, symbols []cache.Symbol, group int, tr
 	return rows
 }
 
-func headerAllocationDetail(tr *i18n.Translator, group int) string {
-	var h strings.Builder
-	h.WriteString(titleStyle.Render(appName))
-	h.WriteString("\n")
-	h.WriteString(subtitleStyle.Render(allocationGroupName(tr, group) + " — " + tr.T(i18n.AllocationDetailSubtitle)))
-	h.WriteString("\n\n")
-	return h.String()
-}
-
-func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow) string {
-	widths := []int{
-		allocationDetailAssetWidth,
+// detailWidths returns the asset, quantity, value, share and target-share
+// column widths for a panel of the given inner width.
+func detailWidths(width int) []int {
+	fixed := allocationDetailQtyWidth + allocationDetailValueWidth + 2*allocationDetailShareWidth + 4
+	return []int{
+		max(10, width-fixed),
 		allocationDetailQtyWidth,
 		allocationDetailValueWidth,
 		allocationDetailShareWidth,
-		allocationDetailTargetWidth,
+		allocationDetailShareWidth,
 	}
-	headers := []string{
-		s.ctx.tr.T(i18n.StocksColumnAsset),
-		s.ctx.tr.T(i18n.StocksColumnQty),
-		s.ctx.tr.T(i18n.AllocationColumnValue),
-		s.ctx.tr.T(i18n.AllocationColumnShare),
-		s.ctx.tr.T(i18n.AllocationColumnTargetShare),
-	}
+}
 
-	headerCells := make([]string, len(headers))
-	for i, title := range headers {
-		inner := lipgloss.NewStyle().Width(widths[i]).MaxWidth(widths[i]).Inline(true).Render(title)
-		headerCells[i] = headerStyle.Padding(0, 1).Render(inner)
+func detailCells(widths []int, values []string) string {
+	cells := make([]string, len(values))
+	for i, value := range values {
+		value = truncate(value, widths[i])
+		if i == 0 {
+			cells[i] = fit(value, widths[i])
+		} else {
+			cells[i] = padLeft(value, widths[i])
+		}
 	}
-	lines := []string{lipgloss.JoinHorizontal(lipgloss.Top, headerCells...)}
+	return strings.Join(cells, " ")
+}
 
+func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow, width int) string {
+	tr := s.ctx.tr
+	widths := detailWidths(width)
+	lines := []string{faintStyle.Render(detailCells(widths, []string{
+		"  " + tr.T(i18n.StocksColumnAsset),
+		tr.T(i18n.StocksColumnQty),
+		tr.T(i18n.AllocationColumnValue),
+		tr.T(i18n.AllocationColumnNow),
+		tr.T(i18n.AllocationColumnGoal),
+	}))}
+	color := lipgloss.NewStyle().Foreground(classColor(s.group))
 	for _, row := range rows {
-		values := []string{
-			row.name,
+		line := detailCells(widths, []string{
+			"  " + row.name,
 			fmt.Sprintf("%d", row.quantity),
-			"R$ " + s.ctx.tr.FormatNumber(row.value),
-			fmt.Sprintf("%s%%", s.ctx.tr.FormatNumber(row.share)),
-			fmt.Sprintf("%s%%", s.ctx.tr.FormatNumber(row.targetShare)),
-		}
-		cells := make([]string, len(values))
-		for i, value := range values {
-			inner := lipgloss.NewStyle().Width(widths[i]).MaxWidth(widths[i]).Inline(true).Render(value)
-			cells[i] = lipgloss.NewStyle().Padding(0, 1).Render(inner)
-		}
-		lines = append(lines, lipgloss.JoinHorizontal(lipgloss.Top, cells...))
+			"R$ " + tr.FormatNumber(row.value),
+			tr.FormatNumber(row.share) + "%",
+			tr.FormatNumber(row.targetShare) + "%",
+		})
+		lines = append(lines, color.Render("▌")+textStyle.Render(line[1:]))
 	}
 	return strings.Join(lines, "\n")
 }
 
-func (s *allocationDetailScreen) renderTotal(rows []allocationAssetRow) string {
+func (s *allocationDetailScreen) renderTotal(rows []allocationAssetRow, width int) string {
 	var total float64
 	for _, row := range rows {
 		total += row.value
 	}
-
-	widths := []int{
-		allocationDetailAssetWidth,
-		allocationDetailQtyWidth,
-		allocationDetailValueWidth,
-		allocationDetailShareWidth,
-		allocationDetailTargetWidth,
-	}
-	values := []string{
-		s.ctx.tr.T(i18n.AllocationTotal),
-		"-",
+	widths := detailWidths(width)
+	return faintStyle.Render(strings.Repeat("─", width)) + "\n" + strongStyle.Render(detailCells(widths, []string{
+		"  " + s.ctx.tr.T(i18n.AllocationTotal),
+		"",
 		"R$ " + s.ctx.tr.FormatNumber(total),
-		fmt.Sprintf("%s%%", s.ctx.tr.FormatNumber(100)),
-		fmt.Sprintf("%s%%", s.ctx.tr.FormatNumber(100)),
-	}
-	cells := make([]string, len(values))
-	for i, value := range values {
-		inner := lipgloss.NewStyle().Width(widths[i]).MaxWidth(widths[i]).Inline(true).Render(value)
-		cells[i] = totalStyle.Padding(0, 1).Render(inner)
-	}
-
-	width := 0
-	for _, w := range widths {
-		width += w + 2
-	}
-
-	var b strings.Builder
-	b.WriteString(separatorStyle.Render(strings.Repeat("─", width)))
-	b.WriteString("\n")
-	b.WriteString(lipgloss.JoinHorizontal(lipgloss.Top, cells...))
-	return b.String()
+		s.ctx.tr.FormatNumber(100) + "%",
+		s.ctx.tr.FormatNumber(100) + "%",
+	}))
 }
