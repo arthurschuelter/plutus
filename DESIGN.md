@@ -88,7 +88,7 @@ A grey ramp for structure, one magenta for focus, two signal colors for money mo
 - **Muted** (244): labels, unfocused panel titles (bold), target percentages, key-help descriptions, loading text, the "Other" class.
 - **Faint** (240): the `─` rules between table and total, key-help separators.
 - **Border** (238): unfocused panel borders.
-- **Track** (237): the empty part of an allocation bar.
+- **Track** (242): the empty part of an allocation bar, a dotted checker of braille `⢕` cells (real dots in every terminal, unlike `░`, which many terminals draw as a flat fill).
 - **Row Focus** (236): background of the selected holdings row.
 - **Tick White** (255): the target tick on allocation bars.
 
@@ -134,7 +134,7 @@ Flat. No shadows or layered backgrounds; hierarchy comes from border color (238 
 
 - **Panels:** rounded corners `╭ ╮ ╰ ╯` with `─ │` edges; the title sits in the top border as `╭─ Title ───╮`, separated from the rule by one space either side.
 - **Rules:** a full-width faint `─` line separates a table from its total row and the allocation list from its summary.
-- **Bars:** `█` fill, `░` track, `│` target tick.
+- **Bars:** `█` fill, `⢕` dotted track, `│` target tick.
 - **Markers:** `›` for the selected row, `▌` in class ink for allocation-detail rows, `→` in the next-contribution line, `▲/▼` for gain direction (none at break-even, which renders muted), `◀` for the next-contribution row, `·` as the inline separator in titles and summaries.
 
 ## Components
@@ -152,7 +152,7 @@ Selected row: magenta bold with `›`; others text 252 indented two spaces. Seco
 Faint header row, text rows, muted class and average-price cells, gain cells in green or red (faint when no price). The selected row gets the 236 background and a magenta `›` name. A faint rule and a bold total row close the table.
 
 ### Allocation bars (signature)
-One row per class: 15-cell name, bar, then `now` (text), `target` (muted) and signed `Δ`: under target in text 252, over target muted 244, the next-contribution class magenta with a `◀` marker. A muted `now / target / Δ` header sits above the bars on every view. The bar scale is the largest share or target rounded up to the next 10%, so bars compare within one view. The white tick sits at the target; where it falls inside the fill it is drawn on the class-ink background. Used on home, the Allocation screen (selectable, with a class summary line) and the profile preview.
+One row per class: 15-cell name, bar, then `now` (text) and `target` (muted); the next-contribution class carries a magenta `◀` marker. A muted `now / target` header sits above the bars on every view. The signed `Δ` column is hidden for now (commented out in `renderAllocationBars`). The "Next contribution" line is pinned to the bottom row of its panel. The bar scale is the largest share or target rounded up to the next 10%, so bars compare within one view. The white tick sits at the target; where it falls inside the fill it is drawn on the class-ink background. Used on home, the Allocation screen (selectable, with a class summary line) and the profile preview.
 
 ### Next contribution line
 `Next contribution → <class in its ink, bold> · R$ amount → target%`: lead in magenta bold, amount in muted. When every class is within 1 point of target it shows a single green "on target" line instead.
@@ -178,5 +178,5 @@ One line under the frame, one space in: keys in magenta, descriptions muted, sep
 - **Don't** use banknote inks for status, emphasis or decoration.
 - **Don't** use green or red for anything but gain, loss and errors.
 - **Don't** use square or double box-drawing borders, drop shadows or filled panel backgrounds.
-- **Don't** depend on nerd-font icons or emoji; markers stay within `› ◀ ▌ → ▲ ▼ · █ ░ │ ─`.
+- **Don't** depend on nerd-font icons or emoji; markers stay within `› ◀ ▌ → ▲ ▼ · █ ⢕ │ ─`.
 - **Don't** show more than one line of key help.
