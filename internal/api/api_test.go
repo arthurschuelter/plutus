@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/arthurschuelter/plutus/internal/api/cache"
 	"github.com/arthurschuelter/plutus/internal/portfolio"
@@ -58,6 +59,10 @@ func (f fakeStore) UpdateAsset(_ context.Context, userID string, update portfoli
 		return nil, portfolio.ErrUserNotFound
 	}
 	return assets, nil
+}
+
+func (f fakeStore) RecordSnapshot(context.Context, string, time.Time) error {
+	return nil
 }
 
 func TestRoutes(t *testing.T) {

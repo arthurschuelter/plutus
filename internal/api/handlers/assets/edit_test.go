@@ -8,15 +8,23 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/arthurschuelter/plutus/internal/portfolio"
 )
 
 type fakeEditStore struct {
-	assets  []portfolio.Asset
-	err     error
-	userIDs []string
-	updates []portfolio.AssetUpdate
+	assets      []portfolio.Asset
+	err         error
+	userIDs     []string
+	updates     []portfolio.AssetUpdate
+	snapshotErr error
+	snapshots   []string
+}
+
+func (f *fakeEditStore) RecordSnapshot(_ context.Context, userID string, _ time.Time) error {
+	f.snapshots = append(f.snapshots, userID)
+	return f.snapshotErr
 }
 
 func (f *fakeEditStore) UpdateAsset(_ context.Context, userID string, update portfolio.AssetUpdate) ([]portfolio.Asset, error) {
@@ -144,5 +152,53 @@ func TestEditHandlerStoreErrors(t *testing.T) {
 				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
 			}
 		})
+	}
+}
+
+func TestEditHandlerRecordsSnapshot(t *testing.T) {
+	store := &fakeEditStore{assets: []portfolio.Asset{{Symbol: "PETR4", Quantity: 15}}}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPatch, "/assets?user=2", strings.NewReader(`{"symbol":"PETR4","quantity":15}`))
+
+	NewEdit(store).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if len(store.snapshots) != 1 || store.snapshots[0] != "2" {
+		t.Fatalf("snapshots = %v, want [2]", store.snapshots)
+	}
+}
+
+func TestEditHandlerSnapshotFailureKeepsEdit(t *testing.T) {
+	store := &fakeEditStore{
+		assets:      []portfolio.Asset{{Symbol: "PETR4", Quantity: 15}},
+		snapshotErr: errors.New("db down"),
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPatch, "/assets?user=1", strings.NewReader(`{"symbol":"PETR4","quantity":15}`))
+
+	NewEdit(store).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	var got Response
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got.Assets) != 1 {
+		t.Fatalf("assets = %+v, err = %v", got.Assets, err)
+	}
+}
+
+func TestEditHandlerFailedEditSkipsSnapshot(t *testing.T) {
+	for _, err := range []error{portfolio.ErrAssetNotFound, portfolio.ErrInvalidAssetUpdate} {
+		store := &fakeEditStore{err: err}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPatch, "/assets?user=1", strings.NewReader(`{"symbol":"PETR4","quantity":15}`))
+
+		NewEdit(store).ServeHTTP(rec, req)
+
+		if len(store.snapshots) != 0 {
+			t.Errorf("%v: snapshots = %v, want none", err, store.snapshots)
+		}
 	}
 }

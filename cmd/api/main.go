@@ -47,6 +47,7 @@ func main() {
 	defer closeRedis(quoteCache)
 
 	syncDailyPrices(ctx, st, quoteCache)
+	recordSnapshots(ctx, st)
 
 	symbols := cache.NewCachedSymbols(st, quoteCache)
 	server := api.NewServer(*addr, api.NewHandler(st, symbols))
@@ -84,6 +85,22 @@ func syncDailyPrices(ctx context.Context, st *store.Store, quoteCache cache.Redi
 	if quoteCache != nil {
 		if err := quoteCache.InvalidateSymbols(ctx); err != nil {
 			log.Printf("invalidate symbol cache: %v", err)
+		}
+	}
+}
+
+// recordSnapshots stores today's history point for every user. Failures are
+// logged so a history problem never keeps the API from starting.
+func recordSnapshots(ctx context.Context, st *store.Store) {
+	users, err := st.Users(ctx)
+	if err != nil {
+		log.Printf("portfolio snapshots not recorded: %v", err)
+		return
+	}
+	now := time.Now()
+	for _, user := range users {
+		if err := st.RecordSnapshot(ctx, user.ID, now); err != nil {
+			log.Printf("portfolio snapshot for user %s not recorded: %v", user.ID, err)
 		}
 	}
 }

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"time"
 
 	assetshandler "github.com/arthurschuelter/plutus/internal/api/handlers/assets"
 	symbolshandler "github.com/arthurschuelter/plutus/internal/api/handlers/symbols"
@@ -16,6 +17,7 @@ type Store interface {
 	Users(ctx context.Context) ([]portfolio.User, error)
 	UpdateUserProfile(ctx context.Context, userID string, profile portfolio.Profile) (portfolio.User, error)
 	UpdateAsset(ctx context.Context, userID string, update portfolio.AssetUpdate) ([]portfolio.Asset, error)
+	RecordSnapshot(ctx context.Context, userID string, now time.Time) error
 }
 
 // NewHandler builds the HTTP router for the API.

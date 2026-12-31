@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/arthurschuelter/plutus/internal/api/response"
 	"github.com/arthurschuelter/plutus/internal/portfolio"
@@ -14,9 +15,10 @@ import (
 
 const maxUpdateBody = 1 << 20
 
-// EditStore updates a user's holdings.
+// EditStore updates a user's holdings and records the portfolio's history.
 type EditStore interface {
 	UpdateAsset(ctx context.Context, userID string, update portfolio.AssetUpdate) ([]portfolio.Asset, error)
+	RecordSnapshot(ctx context.Context, userID string, now time.Time) error
 }
 
 // EditHandler serves updates to individual holdings.
@@ -56,6 +58,10 @@ func (h *EditHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		log.Printf("update asset: %v", err)
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
+	}
+	// The edit already succeeded; a missing history point must not undo it.
+	if err := h.store.RecordSnapshot(r.Context(), userID, time.Now()); err != nil {
+		log.Printf("record snapshot after edit: %v", err)
 	}
 	response.WriteJSON(w, Response{Assets: assets})
 }
