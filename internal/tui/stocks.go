@@ -19,6 +19,7 @@ const (
 	holdingsPriceWidth    = 11
 	holdingsGainWide      = 22
 	holdingsGainNarrow    = 9
+	holdingsGainPctWidth  = 8 // "+123,45%"; the R$ gain fills the rest
 	holdingsMinNameWidth  = 10
 	holdingsWideThreshold = 78
 	holdingsChromeLines   = 3 // header, separator, total
@@ -270,7 +271,7 @@ func (c holdingsCols) row(row stockRow, tr *i18n.Translator, selected bool) stri
 		gainStyle = signedStyle(gain)
 		gainText = formatPct(tr, pct)
 		if c.wide {
-			gainText = formatSigned(tr, gain) + "  " + gainText
+			gainText = gainCells(formatSigned(tr, gain), gainText, c.gain)
 		}
 	}
 
@@ -304,11 +305,17 @@ func (c holdingsCols) total(rows []stockRow, tr *i18n.Translator, width int) str
 	}
 	gainText := formatPct(tr, pct)
 	if c.wide {
-		gainText = formatSigned(tr, gain) + "  " + gainText
+		gainText = gainCells(formatSigned(tr, gain), gainText, c.gain)
 	}
 	// The portfolio value sits beside its label, not under the unit price
 	// column, so it never reads as a sum of prices.
 	left := fit("  "+tr.T(i18n.StocksTotal)+"  R$ "+tr.FormatNumber(value), width-c.gain-1)
 	return strongStyle.Render(left) + " " +
 		signedStyle(gain).Bold(true).Render(padLeft(gainText, c.gain))
+}
+
+// gainCells lays out the wide gain column as two right-aligned sub-columns,
+// R$ then %, so both line up from row to row and with the total.
+func gainCells(amount, pct string, width int) string {
+	return padLeft(amount, width-holdingsGainPctWidth-1) + " " + padLeft(pct, holdingsGainPctWidth)
 }
