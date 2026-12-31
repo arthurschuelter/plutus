@@ -233,12 +233,17 @@ func (m *Model) finishFetch(err error) {
 }
 
 // reload resets the loading state and fetches the active user's assets and
-// the latest prices again. It never makes the API call the quote provider;
-// that happens once a day at API startup, or with make refresh.
+// the latest prices again; before a user is chosen it fetches the users
+// instead, which retries a failed start. It never makes the API call the
+// quote provider; that happens once a day at API startup, or with make
+// refresh.
 func (m *Model) reload() tea.Cmd {
 	m.ctx.loading = true
 	m.ctx.err = nil
 	m.ctx.pending = 2
+	if m.ctx.startup {
+		return tea.Batch(fetchUsers(m.ctx.apiURL), fetchSymbols(m.ctx.apiURL))
+	}
 	return tea.Batch(fetchAssets(m.ctx.apiURL, m.ctx.user.ID), fetchSymbols(m.ctx.apiURL))
 }
 

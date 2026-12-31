@@ -60,6 +60,8 @@ func (s *userScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		switch {
 		case key.Matches(msg, s.keys.Quit):
 			return s, tea.Quit
+		case key.Matches(msg, s.keys.Reload):
+			return s, requestReload()
 		case key.Matches(msg, s.keys.Back):
 			if !s.ctx.startup {
 				return s, navigateTo(screenMainMenu)
@@ -99,7 +101,7 @@ func (s *userScreen) View() string {
 		b.WriteString(mutedStyle.Render(s.ctx.tr.T(i18n.UsersLoading)))
 		b.WriteString("\n")
 	case s.ctx.err != nil:
-		b.WriteString(errorStyle.Render(s.ctx.err.Error()))
+		b.WriteString(errorText(s.ctx, s.ctx.err))
 		b.WriteString("\n")
 	case len(s.ctx.users) == 0:
 		b.WriteString(mutedStyle.Render(s.ctx.tr.T(i18n.UsersEmpty)))
@@ -112,7 +114,7 @@ func (s *userScreen) View() string {
 }
 
 func (s *userScreen) ShortHelp() []key.Binding {
-	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Select, s.keys.Back, s.keys.Quit}
+	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Select, s.keys.Back, s.keys.Reload, s.keys.Quit}
 }
 
 func (s *userScreen) FullHelp() [][]key.Binding {

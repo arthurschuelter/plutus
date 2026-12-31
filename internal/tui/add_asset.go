@@ -325,7 +325,7 @@ func (s *addAssetScreen) View() string {
 	case s.saving:
 		b.WriteString("\n" + mutedStyle.Render(tr.T(i18n.AddAssetSaving)) + "\n")
 	case s.err != nil:
-		b.WriteString("\n" + errorStyle.Render(s.err.Error()) + "\n")
+		b.WriteString("\n" + errorText(s.ctx, s.err) + "\n")
 	}
 	return b.String()
 }

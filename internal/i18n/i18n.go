@@ -41,6 +41,8 @@ const (
 	UserName                      Key = "user.name"
 	UsersLoading                  Key = "user.loading"
 	UsersEmpty                    Key = "user.empty"
+	APIUnreachable                Key = "api.unreachable"
+	APIUnreachableHint            Key = "api.unreachable_hint"
 	ProfileSubtitle               Key = "profile.subtitle"
 	ProfileName                   Key = "profile.name"
 	ProfileSaving                 Key = "profile.saving"
@@ -153,6 +155,8 @@ var messages = map[Locale]map[Key]string{
 		UserName:                      "User",
 		UsersLoading:                  "Loading users...",
 		UsersEmpty:                    "No users found.",
+		APIUnreachable:                "Can't reach the Plutus API at %s.",
+		APIUnreachableHint:            "Start it with make server, then press r to try again.",
 		ProfileSubtitle:               "Investor profile",
 		ProfileName:                   "Profile",
 		ProfileSaving:                 "Saving...",
@@ -263,6 +267,8 @@ var messages = map[Locale]map[Key]string{
 		UserName:                      "Usuário",
 		UsersLoading:                  "Carregando usuários...",
 		UsersEmpty:                    "Nenhum usuário encontrado.",
+		APIUnreachable:                "Não foi possível conectar à API do Plutus em %s.",
+		APIUnreachableHint:            "Inicie-a com make server e pressione r para tentar de novo.",
 		ProfileSubtitle:               "Perfil de investidor",
 		ProfileName:                   "Perfil",
 		ProfileSaving:                 "Salvando...",

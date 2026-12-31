@@ -124,7 +124,7 @@ func (s *growthScreen) View() string {
 	case s.loading && len(s.points) == 0:
 		return mutedStyle.Render(tr.T(i18n.StocksLoading))
 	case s.err != nil:
-		return errorStyle.Render(s.err.Error())
+		return errorText(s.ctx, s.err)
 	case len(s.points) == 0:
 		return mutedStyle.Render(tr.T(i18n.GrowthEmpty))
 	}

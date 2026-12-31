@@ -386,7 +386,7 @@ func (s *editAssetScreen) View() string {
 		b.WriteString(mutedStyle.Render(s.ctx.tr.T(i18n.EditAssetLiquidateHint)))
 		b.WriteString("\n")
 	case s.err != nil:
-		b.WriteString("\n" + errorStyle.Render(s.err.Error()))
+		b.WriteString("\n" + errorText(s.ctx, s.err))
 		b.WriteString("\n")
 	}
 	return b.String()

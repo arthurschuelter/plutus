@@ -194,7 +194,7 @@ func statusLine(ctx *appContext) (string, bool) {
 	case ctx.loading:
 		return mutedStyle.Render(ctx.tr.T(i18n.StocksLoading)), true
 	case ctx.err != nil:
-		return errorStyle.Render(ctx.err.Error()), true
+		return errorText(ctx, ctx.err), true
 	}
 	return "", false
 }

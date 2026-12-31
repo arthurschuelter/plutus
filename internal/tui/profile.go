@@ -124,7 +124,7 @@ func (s *profileScreen) View() string {
 	case s.saving:
 		lines = append(lines, "", mutedStyle.Render(s.ctx.tr.T(i18n.ProfileSaving)))
 	case s.err != nil:
-		lines = append(lines, "", errorStyle.Render(s.err.Error()))
+		lines = append(lines, "", errorText(s.ctx, s.err))
 	}
 	if !ok {
 		return strings.Join(lines, "\n")
