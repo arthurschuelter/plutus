@@ -92,6 +92,19 @@ const (
 	OverviewInvested              Key = "overview.invested"
 	OverviewGain                  Key = "overview.gain"
 	OverviewNext                  Key = "overview.next"
+	GrowthName                    Key = "growth.name"
+	GrowthRangeMonth              Key = "growth.range.month"
+	GrowthRangeHalfYear           Key = "growth.range.half_year"
+	GrowthRangeYear               Key = "growth.range.year"
+	GrowthRangeAll                Key = "growth.range.all"
+	GrowthRange                   Key = "growth.range"
+	GrowthValueChange             Key = "growth.value_change"
+	GrowthNewInvestment           Key = "growth.new_investment"
+	GrowthAssetGrowth             Key = "growth.asset_growth"
+	GrowthLegendValue             Key = "growth.legend.value"
+	GrowthLegendContributed       Key = "growth.legend.contributed"
+	GrowthEmpty                   Key = "growth.empty"
+	GrowthSinglePoint             Key = "growth.single_point"
 	OverviewOnTarget              Key = "overview.on_target"
 	AllocationAssetCount          Key = "allocation.asset_count"
 	AllocationColumnNow           Key = "allocation.column.now"
@@ -174,6 +187,19 @@ var messages = map[Locale]map[Key]string{
 		OverviewInvested:              "Invested",
 		OverviewGain:                  "Gain",
 		OverviewNext:                  "Next contribution",
+		GrowthName:                    "Growth",
+		GrowthRangeMonth:              "1M",
+		GrowthRangeHalfYear:           "6M",
+		GrowthRangeYear:               "1Y",
+		GrowthRangeAll:                "All",
+		GrowthRange:                   "range",
+		GrowthValueChange:             "Change in value",
+		GrowthNewInvestment:           "New investment",
+		GrowthAssetGrowth:             "Asset growth",
+		GrowthLegendValue:             "value",
+		GrowthLegendContributed:       "invested",
+		GrowthEmpty:                   "History starts being recorded today. Check back tomorrow.",
+		GrowthSinglePoint:             "The chart appears once there are two days of history.",
 		OverviewOnTarget:              "Every class is within 1 pt of its target.",
 		AllocationAssetCount:          "assets: %d",
 		AllocationColumnNow:           "now",
@@ -254,6 +280,19 @@ var messages = map[Locale]map[Key]string{
 		OverviewInvested:              "Investido",
 		OverviewGain:                  "Resultado",
 		OverviewNext:                  "Próximo aporte",
+		GrowthName:                    "Evolução",
+		GrowthRangeMonth:              "1M",
+		GrowthRangeHalfYear:           "6M",
+		GrowthRangeYear:               "1A",
+		GrowthRangeAll:                "Tudo",
+		GrowthRange:                   "período",
+		GrowthValueChange:             "Variação",
+		GrowthNewInvestment:           "Aportes",
+		GrowthAssetGrowth:             "Valorização",
+		GrowthLegendValue:             "patrimônio",
+		GrowthLegendContributed:       "aportado",
+		GrowthEmpty:                   "O histórico começa a ser registrado hoje. Volte amanhã.",
+		GrowthSinglePoint:             "O gráfico aparece quando houver dois dias de histórico.",
 		OverviewOnTarget:              "Todas as classes estão a 1 pt da meta.",
 		AllocationAssetCount:          "ativos: %d",
 		AllocationColumnNow:           "atual",
