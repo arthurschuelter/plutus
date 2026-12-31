@@ -90,7 +90,7 @@ func (s *Store) Assets(ctx context.Context, userID string) ([]portfolio.Asset, e
 	}
 
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT a.id, a.symbol, a.exchange, a.type, a.currency,
+		SELECT a.id, a.symbol, a.exchange, a.type, a.currency, COALESCE(a.exposure, ''),
 		       t.type, t.quantity::double precision,
 		       COALESCE(t.price, 0)::double precision,
 		       COALESCE(t.fee, 0)::double precision,
@@ -114,6 +114,7 @@ func (s *Store) Assets(ctx context.Context, userID string) ([]portfolio.Asset, e
 			exchange  string
 			assetType string
 			currency  string
+			exposure  string
 			txType    string
 			quantity  float64
 			price     float64
@@ -121,7 +122,7 @@ func (s *Store) Assets(ctx context.Context, userID string) ([]portfolio.Asset, e
 			amount    float64
 		)
 		if err := rows.Scan(
-			&assetID, &symbol, &exchange, &assetType, &currency,
+			&assetID, &symbol, &exchange, &assetType, &currency, &exposure,
 			&txType, &quantity, &price, &fee, &amount,
 		); err != nil {
 			return nil, fmt.Errorf("scan asset: %w", err)
@@ -133,6 +134,7 @@ func (s *Store) Assets(ctx context.Context, userID string) ([]portfolio.Asset, e
 				exchange:  exchange,
 				assetType: assetType,
 				currency:  currency,
+				exposure:  exposure,
 			}
 			holdings[assetID] = h
 			order = append(order, assetID)
@@ -157,13 +159,15 @@ func (s *Store) Assets(ctx context.Context, userID string) ([]portfolio.Asset, e
 		if h.quantity != 0 {
 			averageCost = h.cost / h.quantity
 		}
+		class := assetClass(h.assetType, h.exchange, h.currency)
 		assets = append(assets, portfolio.Asset{
 			Symbol:      h.symbol,
 			Label:       h.symbol,
 			Quantity:    quantity,
 			TotalCost:   h.cost,
 			AverageCost: averageCost,
-			Class:       assetClass(h.assetType, h.exchange, h.currency),
+			Class:       class,
+			Exposure:    exposureOf(class, h.exposure),
 		})
 	}
 	return assets, nil
@@ -266,6 +270,7 @@ type holding struct {
 	exchange  string
 	assetType string
 	currency  string
+	exposure  string
 	quantity  float64
 	cost      float64
 }
@@ -305,6 +310,16 @@ func applyTransaction(h *holding, txType string, quantity, price, fee, amount fl
 	default:
 		h.quantity += quantity
 	}
+}
+
+// exposureOf is the allocation group an asset counts toward, or "" when it
+// has none (an ETF without a known exposure).
+func exposureOf(class portfolio.AssetClass, stored string) portfolio.AllocationGroup {
+	group, ok := portfolio.Exposure(class, portfolio.AllocationGroup(stored))
+	if !ok {
+		return ""
+	}
+	return group
 }
 
 func assetClass(assetType, exchange, currency string) portfolio.AssetClass {

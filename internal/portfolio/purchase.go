@@ -13,13 +13,19 @@ var ErrInvalidPurchase = errors.New("invalid purchase")
 // know yet, sent without a valid asset type.
 var ErrAssetTypeRequired = errors.New("asset type required")
 
+// ErrExposureRequired indicates a purchase of a new ETF sent without a valid
+// exposure.
+var ErrExposureRequired = errors.New("exposure required")
+
 // AssetPurchase records buying an asset: Quantity units for TotalCost in
-// total. Type is only needed for an asset the database does not know yet.
+// total. Type is only needed for an asset the database does not know yet,
+// and Exposure only when that new asset is an ETF.
 type AssetPurchase struct {
-	Symbol    string  `json:"symbol"`
-	Quantity  int     `json:"quantity"`
-	TotalCost float64 `json:"totalCost"`
-	Type      string  `json:"type,omitempty"`
+	Symbol    string          `json:"symbol"`
+	Quantity  int             `json:"quantity"`
+	TotalCost float64         `json:"totalCost"`
+	Type      string          `json:"type,omitempty"`
+	Exposure  AllocationGroup `json:"exposure,omitempty"`
 }
 
 // Valid reports whether the purchase has a symbol and positive amounts.
@@ -43,6 +49,9 @@ type KnownAsset struct {
 	Type     string     `json:"type"`
 	Class    AssetClass `json:"class"`
 	Price    float64    `json:"price"`
+	// Exposure is the allocation group the asset counts toward; empty for an
+	// ETF whose exposure is not known.
+	Exposure AllocationGroup `json:"exposure,omitempty"`
 }
 
 // Exchanges an asset can be listed on.

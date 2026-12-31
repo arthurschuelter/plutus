@@ -160,3 +160,49 @@ func TestAddAssetFromEmptyHoldings(t *testing.T) {
 		t.Errorf("a should open Add asset from empty holdings:\n%s", view)
 	}
 }
+
+func TestAddAssetNewETFSendsExposure(t *testing.T) {
+	model, stub := openAddAsset(t)
+
+	model = typeText(t, model, "NEWE11")
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	model = typeText(t, model, "2")
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyTab})
+	model = typeText(t, model, "200")
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyTab}) // type: stock
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyRight})
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyRight}) // etf
+	if view := model.View(); !strings.Contains(view, "Exposure: Stocks") {
+		t.Fatalf("a new ETF should ask for its exposure:\n%s", view)
+	}
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyTab}) // exposure
+	for range 3 {
+		model = press(t, model, tea.KeyMsg{Type: tea.KeyRight}) // stocks -> FIIs -> fixed income -> international
+	}
+	if view := model.View(); !strings.Contains(view, "‹ International ›") {
+		t.Fatalf("exposure selector should show International:\n%s", view)
+	}
+	press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+
+	want := portfolio.AssetPurchase{Symbol: "NEWE11", Quantity: 2, TotalCost: 200, Type: "etf", Exposure: portfolio.AllocationGroupInternational}
+	if len(stub.purchases) != 1 || stub.purchases[0] != want {
+		t.Fatalf("purchases = %+v, want [%+v]", stub.purchases, want)
+	}
+}
+
+func TestClassBadge(t *testing.T) {
+	for _, tc := range []struct {
+		class    AssetClass
+		exposure portfolio.AllocationGroup
+		want     string
+	}{
+		{ClassETF, portfolio.AllocationGroupInternational, "ETF·INT"},
+		{ClassETF, portfolio.AllocationGroupFixedIncome, "ETF·FIX"},
+		{ClassETF, "", "ETF"},
+		{ClassStock, portfolio.AllocationGroupStocks, "STK"},
+	} {
+		if got := classBadge(tc.class, tc.exposure); got != tc.want {
+			t.Errorf("classBadge(%s, %q) = %q, want %q", tc.class, tc.exposure, got, tc.want)
+		}
+	}
+}

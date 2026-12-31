@@ -27,7 +27,6 @@ var classColors = []lipgloss.Color{
 	lipgloss.Color("#d9772e"), // FIIs: R$ 50 orange
 	lipgloss.Color("#3e9a8a"), // Fixed income: R$ 100 teal
 	lipgloss.Color("#9b6bc2"), // International: R$ 5 purple
-	lipgloss.Color("#d9a62e"), // ETFs: R$ 20 yellow
 	lipgloss.Color("#a88c6a"), // Crypto: R$ 200 sepia
 	lipgloss.Color("244"),     // Other
 }

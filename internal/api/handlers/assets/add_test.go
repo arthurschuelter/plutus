@@ -107,6 +107,7 @@ func TestAddHandlerStoreErrors(t *testing.T) {
 	}{
 		{portfolio.ErrUserNotFound, http.StatusNotFound, "unknown user"},
 		{portfolio.ErrAssetTypeRequired, http.StatusBadRequest, "type must be one of stock"},
+		{portfolio.ErrExposureRequired, http.StatusBadRequest, "exposure must be one of stocks, fiis, fixed_income, international, crypto"},
 		{portfolio.ErrInvalidPurchase, http.StatusBadRequest, "invalid purchase"},
 		{errors.New("boom"), http.StatusInternalServerError, "internal server error"},
 	} {

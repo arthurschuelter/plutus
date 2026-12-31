@@ -26,6 +26,7 @@ const (
 	fieldQuantity
 	fieldTotal
 	fieldType
+	fieldExposure
 )
 
 // addAssetScreen records a purchase: an asset, how many units and the total
@@ -41,6 +42,7 @@ type addAssetScreen struct {
 	known    []portfolio.KnownAsset
 	pick     int
 	typeIdx  int
+	expIdx   int
 	saving   bool
 	err      error
 }
@@ -67,7 +69,7 @@ func (s *addAssetScreen) open() tea.Cmd {
 	s.symbol.SetValue("")
 	s.quantity.SetValue("")
 	s.total.SetValue("")
-	s.pick, s.typeIdx = 0, 0
+	s.pick, s.typeIdx, s.expIdx = 0, 0, 0
 	s.saving, s.err = false, nil
 	s.setFocus(fieldSymbol)
 	return fetchKnownAssets(s.ctx.apiURL)
@@ -137,13 +139,18 @@ func (s *addAssetScreen) handleKey(msg tea.KeyMsg) tea.Cmd {
 		s.move(step)
 		return nil
 	case "left", "right":
-		if s.focus == fieldType {
-			step := 1
-			if msg.String() == "left" {
-				step = -1
-			}
+		step := 1
+		if msg.String() == "left" {
+			step = -1
+		}
+		switch s.focus {
+		case fieldType:
 			n := len(portfolio.AssetTypes)
 			s.typeIdx = (s.typeIdx + step + n) % n
+			return nil
+		case fieldExposure:
+			n := len(allocationGroups)
+			s.expIdx = (s.expIdx + step + n) % n
 			return nil
 		}
 	}
@@ -173,6 +180,9 @@ func (s *addAssetScreen) fields() []addField {
 	fields := []addField{fieldSymbol, fieldQuantity, fieldTotal}
 	if s.isNew() {
 		fields = append(fields, fieldType)
+		if s.newETF() {
+			fields = append(fields, fieldExposure)
+		}
 	}
 	return fields
 }
@@ -223,6 +233,12 @@ func (s *addAssetScreen) match() (portfolio.KnownAsset, bool) {
 		}
 	}
 	return portfolio.KnownAsset{}, false
+}
+
+// newETF reports whether the purchase creates an ETF, which needs to say
+// what it holds so it counts toward the right allocation group.
+func (s *addAssetScreen) newETF() bool {
+	return s.isNew() && portfolio.AssetTypes[s.typeIdx] == string(portfolio.ClassETF)
 }
 
 func (s *addAssetScreen) isNew() bool {
@@ -282,6 +298,9 @@ func (s *addAssetScreen) purchase() (portfolio.AssetPurchase, error) {
 	p := portfolio.AssetPurchase{Symbol: symbol, Quantity: quantity, TotalCost: total}
 	if s.isNew() {
 		p.Type = portfolio.AssetTypes[s.typeIdx]
+		if s.newETF() {
+			p.Exposure = allocationGroups[s.expIdx].targetKey
+		}
 	}
 	return p, nil
 }
@@ -311,12 +330,10 @@ func (s *addAssetScreen) View() string {
 	b.WriteString(s.field(tr.T(i18n.AddAssetQuantity), s.quantity.View(), fieldQuantity) + "\n")
 	b.WriteString(s.field(tr.T(i18n.AddAssetTotal), s.total.View(), fieldTotal) + "\n")
 	if s.showsNewAsset() {
-		chosen := portfolio.AssetTypes[s.typeIdx]
-		value := textStyle.Render(chosen)
-		if s.focus == fieldType {
-			value = accentStyle.Render("‹ ") + strongStyle.Render(chosen) + accentStyle.Render(" ›")
+		b.WriteString(s.field(tr.T(i18n.AddAssetType), s.choice(portfolio.AssetTypes[s.typeIdx], fieldType), fieldType) + "\n")
+		if s.newETF() {
+			b.WriteString(s.field(tr.T(i18n.AddAssetExposure), s.choice(tr.T(allocationGroups[s.expIdx].key), fieldExposure), fieldExposure) + "\n")
 		}
-		b.WriteString(s.field(tr.T(i18n.AddAssetType), value, fieldType) + "\n")
 	}
 	if line := s.priceLine(); line != "" {
 		b.WriteString("\n" + line + "\n")
@@ -328,6 +345,14 @@ func (s *addAssetScreen) View() string {
 		b.WriteString("\n" + errorText(s.ctx, s.err) + "\n")
 	}
 	return b.String()
+}
+
+// choice renders a value picked with ←/→, with arrows while focused.
+func (s *addAssetScreen) choice(value string, field addField) string {
+	if s.focus == field {
+		return accentStyle.Render("‹ ") + strongStyle.Render(value) + accentStyle.Render(" ›")
+	}
+	return textStyle.Render(value)
 }
 
 func (s *addAssetScreen) field(label, value string, field addField) string {
@@ -348,7 +373,7 @@ func (s *addAssetScreen) suggestionLines() string {
 			marker, style = accentStyle.Render("  › "), accentStyle
 		}
 		line := style.Render(fit(asset.Symbol, addSuggestionWidth)) +
-			mutedStyle.Render(fit(translateClass(asset.Class), 6))
+			mutedStyle.Render(fit(classBadge(asset.Class, asset.Exposure), 9))
 		if asset.Price > 0 {
 			line += mutedStyle.Render(fit("R$ "+tr.FormatNumber(asset.Price), 14))
 		}
@@ -397,7 +422,7 @@ func (s *addAssetScreen) ShortHelp() []key.Binding {
 	case fieldSymbol:
 		enter = key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", tr.T(i18n.KeysPick)))
 		bindings = append(bindings, key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", tr.T(i18n.KeysPick))))
-	case fieldType:
+	case fieldType, fieldExposure:
 		bindings = append(bindings, key.NewBinding(key.WithKeys("left", "right"), key.WithHelp("←/→", tr.T(i18n.KeysChangeType))))
 	}
 	return append(bindings, enter, s.keys.Back)

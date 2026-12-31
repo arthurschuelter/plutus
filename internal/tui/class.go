@@ -62,3 +62,25 @@ func isFixedIncome(class AssetClass) bool {
 		return false
 	}
 }
+
+// exposureLabels are short tags for what an ETF holds.
+var exposureLabels = map[portfolio.AllocationGroup]string{
+	portfolio.AllocationGroupStocks:        "STK",
+	portfolio.AllocationGroupFIIs:          "FII",
+	portfolio.AllocationGroupFixedIncome:   "FIX",
+	portfolio.AllocationGroupInternational: "INT",
+	portfolio.AllocationGroupCrypto:        "CRY",
+}
+
+// classBadge is the class label, with an ETF's exposure appended, such as
+// "ETF·INT" for an ETF of international stocks.
+func classBadge(class AssetClass, exposure portfolio.AllocationGroup) string {
+	label := translateClass(class)
+	if normalizeClass(class) != ClassETF {
+		return label
+	}
+	if tag, ok := exposureLabels[exposure]; ok {
+		return label + "·" + tag
+	}
+	return label
+}

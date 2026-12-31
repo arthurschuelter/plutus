@@ -23,14 +23,7 @@ func TestValidProfile(t *testing.T) {
 }
 
 func TestProfileTargetsSumTo100(t *testing.T) {
-	groups := []AllocationGroup{
-		AllocationGroupStocks,
-		AllocationGroupFIIs,
-		AllocationGroupFixedIncome,
-		AllocationGroupInternational,
-		AllocationGroupETFs,
-		AllocationGroupCrypto,
-	}
+	groups := AllocationGroups
 
 	wantCrypto := map[Profile]float64{
 		ProfileConservative: 1,
@@ -60,5 +53,46 @@ func TestProfileTargetFallsBackToBalanced(t *testing.T) {
 	want := ProfileTarget(ProfileBalanced, AllocationGroupStocks)
 	if got != want {
 		t.Errorf("fallback target = %.2f, want %.2f", got, want)
+	}
+}
+
+func TestProfileTargetsAfterETFSplit(t *testing.T) {
+	want := map[Profile][]float64{ // stocks, FIIs, fixed income, international, crypto
+		ProfileConservative: {9, 14, 68, 8, 1},
+		ProfileBalanced:     {29, 20, 34, 14, 3},
+		ProfileAggressive:   {42, 13, 13, 27, 5},
+	}
+	for profile, targets := range want {
+		for i, group := range AllocationGroups {
+			if got := ProfileTarget(profile, group); got != targets[i] {
+				t.Errorf("%s/%s = %v, want %v", profile, group, got, targets[i])
+			}
+		}
+	}
+}
+
+func TestExposure(t *testing.T) {
+	for _, tc := range []struct {
+		class  AssetClass
+		stored AllocationGroup
+		want   AllocationGroup
+		ok     bool
+	}{
+		{ClassStock, "", AllocationGroupStocks, true},
+		{ClassStock, AllocationGroupInternational, AllocationGroupStocks, true}, // only ETFs use the stored value
+		{ClassFII, "", AllocationGroupFIIs, true},
+		{ClassTreasure, "", AllocationGroupFixedIncome, true},
+		{ClassGlobal, "", AllocationGroupInternational, true},
+		{ClassCrypto, "", AllocationGroupCrypto, true},
+		{ClassETF, AllocationGroupInternational, AllocationGroupInternational, true},
+		{ClassETF, AllocationGroupFixedIncome, AllocationGroupFixedIncome, true},
+		{ClassETF, "", "", false},
+		{ClassETF, "etfs", "etfs", false},
+		{AssetClass("gold"), "", "", false},
+	} {
+		got, ok := Exposure(tc.class, tc.stored)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("Exposure(%s, %q) = (%q, %v), want (%q, %v)", tc.class, tc.stored, got, ok, tc.want, tc.ok)
+		}
 	}
 }

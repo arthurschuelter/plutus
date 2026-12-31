@@ -17,7 +17,6 @@ colors:
   note-orange-fiis: "#d9772e"
   note-teal-fixed-income: "#3e9a8a"
   note-purple-international: "#9b6bc2"
-  note-yellow-etfs: "#d9a62e"
   note-sepia-crypto: "#a88c6a"
 typography:
   title:
@@ -96,7 +95,7 @@ A grey ramp for structure, one magenta for focus, two signal colors for money mo
 - **Gain Green** (114) and **Loss Red** (203): gain and loss amounts, percentages and the ▲/▼ arrow. Loss red also carries errors and the liquidation prompt.
 
 ### Banknote Inks
-One per allocation class, in `allocationGroups` order: **Stocks** R$ 2 blue (#3d7cc9), **FIIs** R$ 50 orange (#d9772e), **Fixed Income** R$ 100 teal (#3e9a8a), **International** R$ 5 purple (#9b6bc2), **ETFs** R$ 20 yellow (#d9a62e), **Crypto** R$ 200 sepia (#a88c6a); "Other" falls back to muted 244.
+One per allocation class, in `allocationGroups` order: **Stocks** R$ 2 blue (#3d7cc9), **FIIs** R$ 50 orange (#d9772e), **Fixed Income** R$ 100 teal (#3e9a8a), **International** R$ 5 purple (#9b6bc2), **Crypto** R$ 200 sepia (#a88c6a); "Other" falls back to muted 244. ETFs have no group or ink of their own: each counts toward the group of what it holds, and the Holdings class column shows it as `ETF·STK`, `ETF·INT`, `ETF·FIX` and so on. An ETF with no known exposure falls under "Other".
 
 ### Named Rules
 **The One Focus Rule.** Magenta marks where the keyboard is: one focused panel, one `›` row. If two things on screen are magenta for unrelated reasons, one is wrong (the next-contribution Δ and line are the sole non-focus use).
@@ -165,7 +164,7 @@ The Growth screen opens with a range bar (`1M 6M 1Y All`; the selected range get
 Asset name bold with class muted, then fields as `label: value`; the focused field's label is magenta bold with `›`, others muted. The cursor is static (no blink).
 
 ### Purchase form
-Add asset (`a` on Holdings) reuses the edit form's field style: a focused field gets the magenta `›` and label, the others stay muted. While the Asset field has focus, up to five known assets are listed under it, one per line: symbol, class badge, latest price, and a faint `held N` when the user already owns some. The highlighted suggestion gets the magenta `›`. Assets whose symbol starts with the typed text come first, then those that contain it. A symbol no known asset matches adds a muted "new asset" note and a Type field, shown as `‹ type ›` when focused. Once quantity and total are valid, a line shows the unit price paid beside the latest market price. Errors from the API appear in red under the form.
+Add asset (`a` on Holdings) reuses the edit form's field style: a focused field gets the magenta `›` and label, the others stay muted. While the Asset field has focus, up to five known assets are listed under it, one per line: symbol, class badge, latest price, and a faint `held N` when the user already owns some. The highlighted suggestion gets the magenta `›`. Assets whose symbol starts with the typed text come first, then those that contain it. A symbol no known asset matches adds a muted "new asset" note and a Type field, shown as `‹ type ›` when focused; choosing `etf` adds an Exposure field picked the same way. Once quantity and total are valid, a line shows the unit price paid beside the latest market price. Errors from the API appear in red under the form.
 
 ### Key help
 One line under the frame, one space in: keys in magenta, descriptions muted, separated by two spaces. Content comes from each screen's bindings and is localized.

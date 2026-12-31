@@ -104,16 +104,16 @@ func ensureAsset(ctx context.Context, tx *sql.Tx, purchase portfolio.AssetPurcha
 	var (
 		id                      int64
 		symbol, exchange, aType string
-		currency                string
+		currency, exposure      string
 	)
 	err := tx.QueryRowContext(ctx, `
-		SELECT id, symbol, exchange, type, currency FROM assets
+		SELECT id, symbol, exchange, type, currency, COALESCE(exposure, '') FROM assets
 		WHERE UPPER(TRIM(symbol)) = UPPER(TRIM($1))
 		ORDER BY (exchange = 'B3') DESC, id LIMIT 1`, purchase.Symbol,
-	).Scan(&id, &symbol, &exchange, &aType, &currency)
+	).Scan(&id, &symbol, &exchange, &aType, &currency, &exposure)
 	switch {
 	case err == nil:
-		return id, knownAsset(symbol, exchange, aType, currency, 0), nil
+		return id, knownAsset(symbol, exchange, aType, currency, exposure, 0), nil
 	case !errors.Is(err, sql.ErrNoRows):
 		return 0, portfolio.KnownAsset{}, fmt.Errorf("find asset: %w", err)
 	}
@@ -123,26 +123,34 @@ func ensureAsset(ctx context.Context, tx *sql.Tx, purchase portfolio.AssetPurcha
 	if !ok {
 		return 0, portfolio.KnownAsset{}, portfolio.ErrAssetTypeRequired
 	}
+	// Only an ETF stores its exposure; every other type derives it.
+	var storedExposure sql.NullString
+	if aType == string(portfolio.ClassETF) {
+		if !portfolio.ValidAllocationGroup(purchase.Exposure) {
+			return 0, portfolio.KnownAsset{}, portfolio.ErrExposureRequired
+		}
+		storedExposure = sql.NullString{String: string(purchase.Exposure), Valid: true}
+	}
 	symbol = strings.TrimSpace(purchase.Symbol)
 	if exchange != portfolio.ExchangeFixed {
 		symbol = portfolio.PriceKey(symbol)
 	}
 	if err := tx.QueryRowContext(ctx, `
-		INSERT INTO assets (symbol, exchange, type, currency) VALUES ($1, $2, $3, $4)
+		INSERT INTO assets (symbol, exchange, type, currency, exposure) VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (symbol, exchange) DO UPDATE SET symbol = EXCLUDED.symbol
 		RETURNING id`,
-		symbol, exchange, aType, defaultCurrency,
+		symbol, exchange, aType, defaultCurrency, storedExposure,
 	).Scan(&id); err != nil {
 		return 0, portfolio.KnownAsset{}, fmt.Errorf("create asset: %w", err)
 	}
-	return id, knownAsset(symbol, exchange, aType, defaultCurrency, 0), nil
+	return id, knownAsset(symbol, exchange, aType, defaultCurrency, storedExposure.String, 0), nil
 }
 
 // KnownAssets lists every asset in the database with its latest stored
 // close, listed (B3) assets first, then by symbol.
 func (s *Store) KnownAssets(ctx context.Context) ([]portfolio.KnownAsset, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT a.symbol, a.exchange, a.type, a.currency,
+		SELECT a.symbol, a.exchange, a.type, a.currency, COALESCE(a.exposure, ''),
 		       COALESCE((
 		         SELECT ap.close::double precision FROM asset_prices ap
 		         WHERE ap.asset_id = a.id ORDER BY ap.price_date DESC LIMIT 1
@@ -158,13 +166,14 @@ func (s *Store) KnownAssets(ctx context.Context) ([]portfolio.KnownAsset, error)
 	known := make([]portfolio.KnownAsset, 0)
 	for rows.Next() {
 		var (
-			symbol, exchange, aType, currency string
-			price                             float64
+			symbol, exchange, aType string
+			currency, exposure      string
+			price                   float64
 		)
-		if err := rows.Scan(&symbol, &exchange, &aType, &currency, &price); err != nil {
+		if err := rows.Scan(&symbol, &exchange, &aType, &currency, &exposure, &price); err != nil {
 			return nil, fmt.Errorf("scan known asset: %w", err)
 		}
-		known = append(known, knownAsset(symbol, exchange, aType, currency, price))
+		known = append(known, knownAsset(symbol, exchange, aType, currency, exposure, price))
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate known assets: %w", err)
@@ -172,12 +181,14 @@ func (s *Store) KnownAssets(ctx context.Context) ([]portfolio.KnownAsset, error)
 	return known, nil
 }
 
-func knownAsset(symbol, exchange, assetType, currency string, price float64) portfolio.KnownAsset {
+func knownAsset(symbol, exchange, assetType, currency, exposure string, price float64) portfolio.KnownAsset {
+	class := assetClass(assetType, exchange, currency)
 	return portfolio.KnownAsset{
 		Symbol:   strings.TrimSpace(symbol),
 		Exchange: exchange,
 		Type:     assetType,
-		Class:    assetClass(assetType, exchange, currency),
+		Class:    class,
 		Price:    price,
+		Exposure: exposureOf(class, exposure),
 	}
 }

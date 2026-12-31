@@ -26,16 +26,16 @@ const (
 type allocationGroup struct {
 	key       i18n.Key
 	targetKey portfolio.AllocationGroup
-	classes   []AssetClass
 }
 
+// allocationGroups are the groups assets are allocated to, by exposure: an
+// ETF counts toward the group of what it holds.
 var allocationGroups = []allocationGroup{
-	{i18n.AllocationGroupStocks, portfolio.AllocationGroupStocks, []AssetClass{ClassStock}},
-	{i18n.AllocationGroupFIIs, portfolio.AllocationGroupFIIs, []AssetClass{ClassFII}},
-	{i18n.AllocationGroupFixedIncome, portfolio.AllocationGroupFixedIncome, []AssetClass{ClassFix, ClassCDB, ClassLCA, ClassLCI, ClassTreasure}},
-	{i18n.AllocationGroupInternational, portfolio.AllocationGroupInternational, []AssetClass{ClassGlobal}},
-	{i18n.AllocationGroupETFs, portfolio.AllocationGroupETFs, []AssetClass{ClassETF}},
-	{i18n.AllocationGroupCrypto, portfolio.AllocationGroupCrypto, []AssetClass{ClassCrypto}},
+	{i18n.AllocationGroupStocks, portfolio.AllocationGroupStocks},
+	{i18n.AllocationGroupFIIs, portfolio.AllocationGroupFIIs},
+	{i18n.AllocationGroupFixedIncome, portfolio.AllocationGroupFixedIncome},
+	{i18n.AllocationGroupInternational, portfolio.AllocationGroupInternational},
+	{i18n.AllocationGroupCrypto, portfolio.AllocationGroupCrypto},
 }
 
 type allocationRow struct {
@@ -142,13 +142,17 @@ func (s *allocationScreen) FullHelp() [][]key.Binding {
 	}
 }
 
-func groupForClass(class AssetClass) int {
-	class = normalizeClass(class)
+// groupForAsset returns the index in allocationGroups the asset counts
+// toward, or len(allocationGroups) ("Other") when it has no exposure, such as
+// an ETF whose exposure is not known.
+func groupForAsset(asset Asset) int {
+	exposure, ok := portfolio.Exposure(normalizeClass(asset.Class), asset.Exposure)
+	if !ok {
+		return len(allocationGroups)
+	}
 	for i, group := range allocationGroups {
-		for _, candidate := range group.classes {
-			if class == candidate {
-				return i
-			}
+		if group.targetKey == exposure {
+			return i
 		}
 	}
 	return len(allocationGroups)
@@ -204,7 +208,7 @@ func allocationRows(assets []Asset, symbols []cache.Symbol, profile portfolio.Pr
 			continue
 		}
 		value := portfolioAssetValue(asset, quotes)
-		group := groupForClass(asset.Class)
+		group := groupForAsset(asset)
 		values[group] += value
 		counts[group]++
 		total += value

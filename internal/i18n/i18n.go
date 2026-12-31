@@ -60,7 +60,6 @@ const (
 	AllocationGroupFIIs           Key = "allocation.group.fiis"
 	AllocationGroupFixedIncome    Key = "allocation.group.fixed_income"
 	AllocationGroupInternational  Key = "allocation.group.international"
-	AllocationGroupETFs           Key = "allocation.group.etfs"
 	AllocationGroupCrypto         Key = "allocation.group.crypto"
 	AllocationGroupOther          Key = "allocation.group.other"
 	KeysUp                        Key = "keys.up"
@@ -99,6 +98,7 @@ const (
 	AddAssetQuantity              Key = "add_asset.quantity"
 	AddAssetTotal                 Key = "add_asset.total"
 	AddAssetType                  Key = "add_asset.type"
+	AddAssetExposure              Key = "add_asset.exposure"
 	AddAssetNew                   Key = "add_asset.new"
 	AddAssetHeld                  Key = "add_asset.held"
 	AddAssetUnitPrice             Key = "add_asset.unit_price"
@@ -174,7 +174,6 @@ var messages = map[Locale]map[Key]string{
 		AllocationGroupFIIs:           "FIIs",
 		AllocationGroupFixedIncome:    "Fixed Income",
 		AllocationGroupInternational:  "International",
-		AllocationGroupETFs:           "ETFs",
 		AllocationGroupCrypto:         "Crypto",
 		AllocationGroupOther:          "Other",
 		KeysUp:                        "up",
@@ -213,6 +212,7 @@ var messages = map[Locale]map[Key]string{
 		AddAssetQuantity:              "Quantity",
 		AddAssetTotal:                 "Total paid (R$)",
 		AddAssetType:                  "Type",
+		AddAssetExposure:              "Exposure",
 		AddAssetNew:                   "New asset: pick its type below.",
 		AddAssetHeld:                  "held",
 		AddAssetUnitPrice:             "Unit price",
@@ -224,7 +224,7 @@ var messages = map[Locale]map[Key]string{
 		KeysAdd:                       "add",
 		KeysPick:                      "pick",
 		KeysNextField:                 "next field",
-		KeysChangeType:                "type",
+		KeysChangeType:                "change",
 		GrowthName:                    "Growth",
 		GrowthRangeMonth:              "1M",
 		GrowthRangeHalfYear:           "6M",
@@ -286,7 +286,6 @@ var messages = map[Locale]map[Key]string{
 		AllocationGroupFIIs:           "FIIs",
 		AllocationGroupFixedIncome:    "Renda Fixa",
 		AllocationGroupInternational:  "Internacional", //nolint:misspell // Portuguese
-		AllocationGroupETFs:           "ETFs",
 		AllocationGroupCrypto:         "Cripto",
 		AllocationGroupOther:          "Outros",
 		KeysUp:                        "cima",
@@ -325,6 +324,7 @@ var messages = map[Locale]map[Key]string{
 		AddAssetQuantity:              "Quantidade",
 		AddAssetTotal:                 "Total pago (R$)",
 		AddAssetType:                  "Tipo",
+		AddAssetExposure:              "Exposição",
 		AddAssetNew:                   "Ativo novo: escolha o tipo abaixo.",
 		AddAssetHeld:                  "na carteira",
 		AddAssetUnitPrice:             "Preço unitário",
@@ -336,7 +336,7 @@ var messages = map[Locale]map[Key]string{
 		KeysAdd:                       "adicionar",
 		KeysPick:                      "escolher",
 		KeysNextField:                 "próximo campo",
-		KeysChangeType:                "tipo",
+		KeysChangeType:                "alterar",
 		GrowthName:                    "Evolução",
 		GrowthRangeMonth:              "1M",
 		GrowthRangeHalfYear:           "6M",

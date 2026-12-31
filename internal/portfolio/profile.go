@@ -41,7 +41,9 @@ func NormalizeProfile(profile Profile) Profile {
 	return ProfileBalanced
 }
 
-// AllocationGroup identifies a top-level portfolio allocation group.
+// AllocationGroup identifies a top-level portfolio allocation group: what an
+// asset is exposed to. ETFs have no group of their own; each one counts
+// toward the group of what it holds (see Exposure).
 type AllocationGroup string
 
 const (
@@ -49,33 +51,72 @@ const (
 	AllocationGroupFIIs          AllocationGroup = "fiis"
 	AllocationGroupFixedIncome   AllocationGroup = "fixed_income"
 	AllocationGroupInternational AllocationGroup = "international"
-	AllocationGroupETFs          AllocationGroup = "etfs"
 	AllocationGroupCrypto        AllocationGroup = "crypto"
 )
 
+// AllocationGroups lists the groups in display order.
+var AllocationGroups = []AllocationGroup{
+	AllocationGroupStocks,
+	AllocationGroupFIIs,
+	AllocationGroupFixedIncome,
+	AllocationGroupInternational,
+	AllocationGroupCrypto,
+}
+
+// ValidAllocationGroup reports whether group is one of AllocationGroups.
+func ValidAllocationGroup(group AllocationGroup) bool {
+	for _, candidate := range AllocationGroups {
+		if group == candidate {
+			return true
+		}
+	}
+	return false
+}
+
+// Exposure returns the allocation group an asset of class counts toward.
+// Most classes have a fixed group. An ETF uses its stored exposure; without
+// a valid one it has no group and is reported as "other".
+func Exposure(class AssetClass, stored AllocationGroup) (AllocationGroup, bool) {
+	switch class {
+	case ClassStock:
+		return AllocationGroupStocks, true
+	case ClassFII:
+		return AllocationGroupFIIs, true
+	case ClassFix, ClassCDB, ClassLCA, ClassLCI, ClassTreasure:
+		return AllocationGroupFixedIncome, true
+	case ClassGlobal:
+		return AllocationGroupInternational, true
+	case ClassCrypto:
+		return AllocationGroupCrypto, true
+	case ClassETF:
+		return stored, ValidAllocationGroup(stored)
+	default:
+		return "", false
+	}
+}
+
 var profileTargets = map[Profile]map[AllocationGroup]float64{
+	// The former ETF target was split evenly over the other groups except
+	// crypto, extra points going in the order listed.
 	ProfileConservative: {
-		AllocationGroupStocks:        5,
-		AllocationGroupFIIs:          10,
-		AllocationGroupFixedIncome:   64,
-		AllocationGroupInternational: 5,
-		AllocationGroupETFs:          15,
+		AllocationGroupStocks:        9,
+		AllocationGroupFIIs:          14,
+		AllocationGroupFixedIncome:   68,
+		AllocationGroupInternational: 8,
 		AllocationGroupCrypto:        1,
 	},
 	ProfileBalanced: {
-		AllocationGroupStocks:        24,
-		AllocationGroupFIIs:          15,
-		AllocationGroupFixedIncome:   29,
-		AllocationGroupInternational: 10,
-		AllocationGroupETFs:          19,
+		AllocationGroupStocks:        29,
+		AllocationGroupFIIs:          20,
+		AllocationGroupFixedIncome:   34,
+		AllocationGroupInternational: 14,
 		AllocationGroupCrypto:        3,
 	},
 	ProfileAggressive: {
-		AllocationGroupStocks:        38,
-		AllocationGroupFIIs:          9,
-		AllocationGroupFixedIncome:   10,
-		AllocationGroupInternational: 24,
-		AllocationGroupETFs:          14,
+		AllocationGroupStocks:        42,
+		AllocationGroupFIIs:          13,
+		AllocationGroupFixedIncome:   13,
+		AllocationGroupInternational: 27,
 		AllocationGroupCrypto:        5,
 	},
 }

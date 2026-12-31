@@ -361,7 +361,7 @@ func (s *editAssetScreen) View() string {
 	var b strings.Builder
 	fixed := isFixedIncome(s.asset.Class)
 
-	b.WriteString(strongStyle.Render(s.asset.Name()) + mutedStyle.Render("  "+translateClass(s.asset.Class)) + "\n")
+	b.WriteString(strongStyle.Render(s.asset.Name()) + mutedStyle.Render("  "+classBadge(s.asset.Class, s.asset.Exposure)) + "\n")
 	if fixed {
 		b.WriteString("\n")
 		b.WriteString(s.renderField(s.ctx.tr.T(i18n.EditAssetPrice), s.input.View(), s.focus == 0))

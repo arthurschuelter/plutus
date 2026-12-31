@@ -27,6 +27,9 @@ type Asset struct {
 	TotalCost   float64    `json:"totalCost"`
 	AverageCost float64    `json:"averageCost"`
 	Class       AssetClass `json:"class"`
+	// Exposure is the allocation group the asset counts toward; empty for an
+	// ETF whose exposure is not known (see Exposure).
+	Exposure AllocationGroup `json:"exposure,omitempty"`
 }
 
 // ErrAssetNotFound indicates the requested asset is not held by the user.

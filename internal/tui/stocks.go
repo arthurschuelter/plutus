@@ -14,7 +14,7 @@ import (
 // Holdings table columns. The asset name takes whatever width is left; the
 // gain column shows R$ and % when the panel is wide, % only when narrow.
 const (
-	holdingsClassWidth    = 6
+	holdingsClassWidth    = 8 // fits "ETF·INT"
 	holdingsQtyWidth      = 6
 	holdingsPriceWidth    = 11
 	holdingsGainWide      = 22
@@ -276,7 +276,7 @@ func (c holdingsCols) row(row stockRow, tr *i18n.Translator, selected bool) stri
 
 	return c.join(sep,
 		cell(nameStyle, name, c.name, false),
-		cell(mutedStyle, translateClass(row.asset.Class), holdingsClassWidth, false),
+		cell(mutedStyle, classBadge(row.asset.Class, row.asset.Exposure), holdingsClassWidth, false),
 		cell(textStyle, qty, holdingsQtyWidth, true),
 		cell(mutedStyle, avg, holdingsPriceWidth, true),
 		cell(priceStyle, price, holdingsPriceWidth, true),

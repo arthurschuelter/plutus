@@ -100,7 +100,7 @@ func allocationGroupAssets(assets []Asset, symbols []cache.Symbol, group int, tr
 	rows := make([]allocationAssetRow, 0)
 	var total float64
 	for _, asset := range assets {
-		if asset.Quantity == 0 || groupForClass(asset.Class) != group {
+		if asset.Quantity == 0 || groupForAsset(asset) != group {
 			continue
 		}
 		value := portfolioAssetValue(asset, quotes)

@@ -65,6 +65,9 @@ func (h *AddHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, portfolio.ErrAssetTypeRequired):
 		http.Error(w, "unknown asset: type must be one of "+strings.Join(portfolio.AssetTypes, ", "), http.StatusBadRequest)
 		return
+	case errors.Is(err, portfolio.ErrExposureRequired):
+		http.Error(w, "new ETF: exposure must be one of "+joinGroups(portfolio.AllocationGroups), http.StatusBadRequest)
+		return
 	case errors.Is(err, portfolio.ErrInvalidPurchase):
 		http.Error(w, "invalid purchase", http.StatusBadRequest)
 		return
@@ -81,6 +84,14 @@ func (h *AddHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		log.Printf("record snapshot after purchase: %v", err)
 	}
 	response.WriteJSONStatus(w, http.StatusCreated, AddResponse{Asset: asset, Assets: assets})
+}
+
+func joinGroups(groups []portfolio.AllocationGroup) string {
+	names := make([]string, len(groups))
+	for i, group := range groups {
+		names[i] = string(group)
+	}
+	return strings.Join(names, ", ")
 }
 
 // KnownStore lists the assets the database knows.
