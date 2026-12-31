@@ -66,6 +66,13 @@ type assetUpdatedMsg struct {
 	err    error
 }
 
+// assetAddedMsg reports the outcome of recording a purchase.
+type assetAddedMsg struct {
+	asset  portfolio.KnownAsset
+	assets []Asset
+	err    error
+}
+
 type symbolsResponse struct {
 	Symbols []cache.Symbol `json:"symbols"`
 }
@@ -129,6 +136,7 @@ func New(apiURL string, tr *i18n.Translator) Model {
 			screenAllocation:       newAllocationScreen(ctx),
 			screenAllocationDetail: newAllocationDetailScreen(ctx),
 			screenGrowth:           newGrowthScreen(ctx),
+			screenAddAsset:         newAddAssetScreen(ctx),
 		},
 	}
 	m.help.Width = ctx.width
@@ -173,6 +181,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.broadcast(msg)
 	case assetUpdatedMsg:
+		if msg.err == nil {
+			m.ctx.assets = msg.assets
+		}
+		return m, m.broadcast(msg)
+	case assetAddedMsg:
 		if msg.err == nil {
 			m.ctx.assets = msg.assets
 		}

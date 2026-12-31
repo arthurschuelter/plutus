@@ -92,6 +92,23 @@ const (
 	OverviewInvested              Key = "overview.invested"
 	OverviewGain                  Key = "overview.gain"
 	OverviewNext                  Key = "overview.next"
+	AddAssetName                  Key = "add_asset.name"
+	AddAssetSymbol                Key = "add_asset.symbol"
+	AddAssetQuantity              Key = "add_asset.quantity"
+	AddAssetTotal                 Key = "add_asset.total"
+	AddAssetType                  Key = "add_asset.type"
+	AddAssetNew                   Key = "add_asset.new"
+	AddAssetHeld                  Key = "add_asset.held"
+	AddAssetUnitPrice             Key = "add_asset.unit_price"
+	AddAssetMarket                Key = "add_asset.market"
+	AddAssetSaving                Key = "add_asset.saving"
+	AddAssetInvalidSymbol         Key = "add_asset.invalid_symbol"
+	AddAssetInvalidQuantity       Key = "add_asset.invalid_quantity"
+	AddAssetInvalidTotal          Key = "add_asset.invalid_total"
+	KeysAdd                       Key = "keys.add"
+	KeysPick                      Key = "keys.pick"
+	KeysNextField                 Key = "keys.next_field"
+	KeysChangeType                Key = "keys.change_type"
 	GrowthName                    Key = "growth.name"
 	GrowthRangeMonth              Key = "growth.range.month"
 	GrowthRangeHalfYear           Key = "growth.range.half_year"
@@ -125,7 +142,7 @@ var messages = map[Locale]map[Key]string{
 		StocksColumnPrice:             "Price",
 		StocksColumnVariation:         "Variation (R$ / %)",
 		StocksLoading:                 "Loading symbols...",
-		StocksEmpty:                   "No assets to display.",
+		StocksEmpty:                   "No assets yet. Press a to add one.",
 		StocksTotal:                   "Total",
 		StocksFixedIncome:             "Fixed Income",
 		AllocationName:                "Allocation",
@@ -187,6 +204,23 @@ var messages = map[Locale]map[Key]string{
 		OverviewInvested:              "Invested",
 		OverviewGain:                  "Gain",
 		OverviewNext:                  "Next contribution",
+		AddAssetName:                  "Add asset",
+		AddAssetSymbol:                "Asset",
+		AddAssetQuantity:              "Quantity",
+		AddAssetTotal:                 "Total paid (R$)",
+		AddAssetType:                  "Type",
+		AddAssetNew:                   "New asset: pick its type below.",
+		AddAssetHeld:                  "held",
+		AddAssetUnitPrice:             "Unit price",
+		AddAssetMarket:                "market",
+		AddAssetSaving:                "Saving...",
+		AddAssetInvalidSymbol:         "Enter an asset symbol",
+		AddAssetInvalidQuantity:       "Quantity must be a whole number above zero",
+		AddAssetInvalidTotal:          "Total paid must be above zero",
+		KeysAdd:                       "add",
+		KeysPick:                      "pick",
+		KeysNextField:                 "next field",
+		KeysChangeType:                "type",
 		GrowthName:                    "Growth",
 		GrowthRangeMonth:              "1M",
 		GrowthRangeHalfYear:           "6M",
@@ -218,7 +252,7 @@ var messages = map[Locale]map[Key]string{
 		StocksColumnPrice:             "Preço",
 		StocksColumnVariation:         "Variação (R$ / %)",
 		StocksLoading:                 "Carregando cotações...",
-		StocksEmpty:                   "Nenhum ativo para exibir.",
+		StocksEmpty:                   "Nenhum ativo ainda. Pressione a para adicionar.",
 		StocksTotal:                   "Total",
 		StocksFixedIncome:             "Renda Fixa",
 		AllocationName:                "Alocação",
@@ -280,6 +314,23 @@ var messages = map[Locale]map[Key]string{
 		OverviewInvested:              "Investido",
 		OverviewGain:                  "Resultado",
 		OverviewNext:                  "Próximo aporte",
+		AddAssetName:                  "Adicionar ativo",
+		AddAssetSymbol:                "Ativo",
+		AddAssetQuantity:              "Quantidade",
+		AddAssetTotal:                 "Total pago (R$)",
+		AddAssetType:                  "Tipo",
+		AddAssetNew:                   "Ativo novo: escolha o tipo abaixo.",
+		AddAssetHeld:                  "na carteira",
+		AddAssetUnitPrice:             "Preço unitário",
+		AddAssetMarket:                "mercado",
+		AddAssetSaving:                "Salvando...",
+		AddAssetInvalidSymbol:         "Informe o código do ativo",
+		AddAssetInvalidQuantity:       "A quantidade deve ser um número inteiro maior que zero",
+		AddAssetInvalidTotal:          "O total pago deve ser maior que zero",
+		KeysAdd:                       "adicionar",
+		KeysPick:                      "escolher",
+		KeysNextField:                 "próximo campo",
+		KeysChangeType:                "tipo",
 		GrowthName:                    "Evolução",
 		GrowthRangeMonth:              "1M",
 		GrowthRangeHalfYear:           "6M",

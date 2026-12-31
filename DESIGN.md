@@ -164,6 +164,9 @@ The Growth screen opens with a range bar (`1M 6M 1Y All`; the selected range get
 ### Edit form
 Asset name bold with class muted, then fields as `label: value`; the focused field's label is magenta bold with `›`, others muted. The cursor is static (no blink).
 
+### Purchase form
+Add asset (`a` on Holdings) reuses the edit form's field style: a focused field gets the magenta `›` and label, the others stay muted. While the Asset field has focus, up to five known assets are listed under it, one per line: symbol, class badge, latest price, and a faint `held N` when the user already owns some. The highlighted suggestion gets the magenta `›`. Assets whose symbol starts with the typed text come first, then those that contain it. A symbol no known asset matches adds a muted "new asset" note and a Type field, shown as `‹ type ›` when focused. Once quantity and total are valid, a line shows the unit price paid beside the latest market price. Errors from the API appear in red under the form.
+
 ### Key help
 One line under the frame, one space in: keys in magenta, descriptions muted, separated by two spaces. Content comes from each screen's bindings and is localized.
 

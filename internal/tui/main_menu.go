@@ -34,7 +34,7 @@ func mainMenuOptions(tr *i18n.Translator) []menuOption {
 // sectionOf maps a screen to the sidebar entry it belongs to.
 func sectionOf(screen screenID) screenID {
 	switch screen {
-	case screenEditAsset:
+	case screenEditAsset, screenAddAsset:
 		return screenStocks
 	case screenAllocationDetail:
 		return screenAllocation

@@ -90,6 +90,11 @@ func (s *growthScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		if msg.err == nil && s.ctx.user.ID != "" {
 			return s, s.open()
 		}
+	case assetAddedMsg:
+		// So does a purchase.
+		if msg.err == nil && s.ctx.user.ID != "" {
+			return s, s.open()
+		}
 	case tea.KeyMsg:
 		return s, s.handleKey(msg)
 	}

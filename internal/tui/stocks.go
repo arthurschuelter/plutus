@@ -27,6 +27,7 @@ const (
 type stocksScreen struct {
 	ctx    *appContext
 	keys   bindings
+	add    key.Binding
 	cursor int
 	offset int
 }
@@ -35,6 +36,7 @@ func newStocksScreen(ctx *appContext) *stocksScreen {
 	return &stocksScreen{
 		ctx:  ctx,
 		keys: newBindings(ctx.tr),
+		add:  key.NewBinding(key.WithKeys("a"), key.WithHelp("a", ctx.tr.T(i18n.KeysAdd))),
 	}
 }
 
@@ -50,7 +52,7 @@ func (s *stocksScreen) Title() string {
 
 func (s *stocksScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	switch msg := msg.(type) {
-	case assetsMsg, symbolsMsg, assetUpdatedMsg:
+	case assetsMsg, symbolsMsg, assetUpdatedMsg, assetAddedMsg:
 		s.cursor = clamp(s.cursor, 0, max(0, len(s.ctx.assets)-1))
 		return s, nil
 	case tea.KeyMsg:
@@ -62,6 +64,8 @@ func (s *stocksScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 			return s, navigateTo(screenMainMenu)
 		case key.Matches(msg, s.keys.Reload):
 			return s, requestReload()
+		case key.Matches(msg, s.add):
+			return s, navigateTo(screenAddAsset)
 		case key.Matches(msg, s.keys.Up):
 			if s.cursor > 0 {
 				s.cursor--
@@ -117,12 +121,12 @@ func (s *stocksScreen) View() string {
 }
 
 func (s *stocksScreen) ShortHelp() []key.Binding {
-	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Edit, s.keys.Back, s.keys.Reload, s.keys.Quit}
+	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Edit, s.add, s.keys.Back, s.keys.Reload, s.keys.Quit}
 }
 
 func (s *stocksScreen) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{s.keys.Up, s.keys.Down, s.keys.Edit},
+		{s.keys.Up, s.keys.Down, s.keys.Edit, s.add},
 		{s.keys.Back, s.keys.Reload, s.keys.Quit},
 	}
 }

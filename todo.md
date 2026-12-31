@@ -5,7 +5,8 @@
   - [ ] Decide on the access model: single local user vs. multi-user with authentication
   - [ ] Protect user data so `?user=<id>` cannot be used to read or edit someone else's portfolio
   - [ ] Avoid storing personal assets/users in committed files (keep demo data separate)
-- [ ] Add and remove assets from the TUI/API, not just edit existing holdings
+- [ ] Remove assets from the TUI/API (adding works: `POST /assets`, Holdings `a`)
+- [ ] Create users from the API (today: SQL)
 - [ ] Transaction history: `GET /transactions?user=<id>` and a TUI screen showing buy/sell/adjust entries
 - [ ] Validation and error UX: consistent API error payloads/status codes, inline TUI validation, clear server error messages
 - [ ] Fetch brapi.dev prices once a day while the API keeps running (today: on start, `make refresh` and TUI `r`)

@@ -3,7 +3,9 @@ package tui
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -155,5 +157,61 @@ func refreshSymbols(baseURL string) tea.Cmd {
 			return symbolsMsg{err: fmt.Errorf("decode: %w", err)}
 		}
 		return symbolsMsg{symbols: data.Symbols}
+	}
+}
+
+type knownAssetsResponse struct {
+	Assets []portfolio.KnownAsset `json:"assets"`
+}
+
+type knownAssetsMsg struct {
+	assets []portfolio.KnownAsset
+	err    error
+}
+
+// fetchKnownAssets loads every asset the API knows, for purchase suggestions.
+func fetchKnownAssets(baseURL string) tea.Cmd {
+	return func() tea.Msg {
+		var data knownAssetsResponse
+		if err := getJSON(endpoint(baseURL, "/assets/known"), &data); err != nil {
+			return knownAssetsMsg{err: fmt.Errorf("fetch known assets: %w", err)}
+		}
+		return knownAssetsMsg{assets: data.Assets}
+	}
+}
+
+type addAssetResponse struct {
+	Asset  portfolio.KnownAsset `json:"asset"`
+	Assets []Asset              `json:"assets"`
+}
+
+// addAsset records a purchase. Buying a listed asset makes the API fetch its
+// quote first, so it gets a longer timeout than other requests.
+func addAsset(baseURL, userID string, purchase portfolio.AssetPurchase) tea.Cmd {
+	return func() tea.Msg {
+		body, err := json.Marshal(purchase)
+		if err != nil {
+			return assetAddedMsg{err: fmt.Errorf("encode purchase: %w", err)}
+		}
+		path := "/assets?user=" + url.QueryEscape(userID)
+		client := &http.Client{Timeout: 30 * time.Second}
+		resp, err := client.Post(endpoint(baseURL, path), "application/json", bytes.NewReader(body))
+		if err != nil {
+			return assetAddedMsg{err: fmt.Errorf("add asset: %w", err)}
+		}
+		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode != http.StatusCreated {
+			// The API explains client errors in plain text; show that to the user.
+			reason, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+			if msg := strings.TrimSpace(string(reason)); resp.StatusCode < 500 && msg != "" {
+				return assetAddedMsg{err: errors.New(msg)}
+			}
+			return assetAddedMsg{err: fmt.Errorf("add asset: HTTP %s", resp.Status)}
+		}
+		var data addAssetResponse
+		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+			return assetAddedMsg{err: fmt.Errorf("decode: %w", err)}
+		}
+		return assetAddedMsg{asset: data.Asset, assets: data.Assets}
 	}
 }
