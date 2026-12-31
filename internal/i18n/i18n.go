@@ -126,6 +126,8 @@ const (
 	GrowthSinglePoint             Key = "growth.single_point"
 	OverviewOnTarget              Key = "overview.on_target"
 	AllocationAssetCount          Key = "allocation.asset_count"
+	AllocationDetailInvested      Key = "allocation.detail.invested"
+	AllocationDetailNoQuote       Key = "allocation.detail.no_quote"
 	AllocationColumnNow           Key = "allocation.column.now"
 	AllocationColumnGoal          Key = "allocation.column.goal"
 	ProfileCurrent                Key = "profile.current"
@@ -240,6 +242,8 @@ var messages = map[Locale]map[Key]string{
 		GrowthSinglePoint:             "The chart appears once there are two days of history.",
 		OverviewOnTarget:              "Every class is within 1 pt of its target.",
 		AllocationAssetCount:          "assets: %d",
+		AllocationDetailInvested:      "invested",
+		AllocationDetailNoQuote:       "no quote, valued at cost",
 		AllocationColumnNow:           "now",
 		AllocationColumnGoal:          "target",
 		ProfileCurrent:                "current",
@@ -352,6 +356,8 @@ var messages = map[Locale]map[Key]string{
 		GrowthSinglePoint:             "O gráfico aparece quando houver dois dias de histórico.",
 		OverviewOnTarget:              "Todas as classes estão a 1 pt da meta.",
 		AllocationAssetCount:          "ativos: %d",
+		AllocationDetailInvested:      "investido",
+		AllocationDetailNoQuote:       "sem cotação, valorizado a custo",
 		AllocationColumnNow:           "atual",
 		AllocationColumnGoal:          "meta",
 		ProfileCurrent:                "atual",

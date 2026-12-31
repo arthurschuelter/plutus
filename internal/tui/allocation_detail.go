@@ -16,12 +16,17 @@ const (
 	allocationDetailQtyWidth   = 6
 	allocationDetailValueWidth = 16
 	allocationDetailShareWidth = 8
+	// allocationDetailChromeLines are the lines around the asset rows: the
+	// header, the rule, the total, a blank line and the focused asset line.
+	allocationDetailChromeLines = 5
 )
 
 type allocationDetailScreen struct {
-	ctx   *appContext
-	keys  bindings
-	group int
+	ctx    *appContext
+	keys   bindings
+	group  int
+	cursor int
+	offset int
 }
 
 func newAllocationDetailScreen(ctx *appContext) *allocationDetailScreen {
@@ -33,7 +38,12 @@ func newAllocationDetailScreen(ctx *appContext) *allocationDetailScreen {
 
 func (s *allocationDetailScreen) Init() tea.Cmd { return nil }
 
-func (s *allocationDetailScreen) setGroup(group int) { s.group = group }
+func (s *allocationDetailScreen) setGroup(group int) {
+	if group != s.group {
+		s.cursor, s.offset = 0, 0
+	}
+	s.group = group
+}
 
 func (s *allocationDetailScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	keyMsg, ok := msg.(tea.KeyMsg)
@@ -44,6 +54,15 @@ func (s *allocationDetailScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	switch {
 	case key.Matches(keyMsg, s.keys.Quit):
 		return s, tea.Quit
+	case key.Matches(keyMsg, s.keys.Up):
+		if s.cursor > 0 {
+			s.cursor--
+		}
+	case key.Matches(keyMsg, s.keys.Down):
+		rows := allocationGroupAssets(s.ctx.assets, s.ctx.symbols, s.group, s.ctx.tr)
+		if s.cursor < len(rows)-1 {
+			s.cursor++
+		}
 	case key.Matches(keyMsg, s.keys.Back):
 		return s, navigateTo(screenAllocation)
 	case key.Matches(keyMsg, s.keys.Reload):
@@ -65,15 +84,25 @@ func (s *allocationDetailScreen) View() string {
 		return mutedStyle.Render(s.ctx.tr.T(i18n.AllocationEmpty))
 	}
 	l := frameLayout(s.ctx)
-	return s.renderTable(rows, l.mainInner) + "\n" + s.renderTotal(rows, l.mainInner)
+	visible := max(1, l.mainInnerLines-allocationDetailChromeLines)
+	s.cursor = clamp(s.cursor, 0, len(rows)-1)
+	switch {
+	case s.cursor < s.offset:
+		s.offset = s.cursor
+	case s.cursor >= s.offset+visible:
+		s.offset = s.cursor - visible + 1
+	}
+	s.offset = clamp(s.offset, 0, max(0, len(rows)-visible))
+	return s.renderTable(rows, l.mainInner, visible) + "\n" + s.renderTotal(rows, l.mainInner) +
+		"\n\n" + s.renderFocused(rows[s.cursor])
 }
 
 func (s *allocationDetailScreen) ShortHelp() []key.Binding {
-	return []key.Binding{s.keys.Back, s.keys.Reload, s.keys.Quit}
+	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Back, s.keys.Reload, s.keys.Quit}
 }
 
 func (s *allocationDetailScreen) FullHelp() [][]key.Binding {
-	return [][]key.Binding{{s.keys.Back, s.keys.Reload, s.keys.Quit}}
+	return [][]key.Binding{{s.keys.Up, s.keys.Down}, {s.keys.Back, s.keys.Reload, s.keys.Quit}}
 }
 
 type allocationAssetRow struct {
@@ -82,6 +111,9 @@ type allocationAssetRow struct {
 	value       float64
 	share       float64
 	targetShare float64
+	price       float64 // market price, or the average cost when not quoted
+	quoted      bool
+	invested    float64
 }
 
 func allocationGroupName(tr *i18n.Translator, group int) string {
@@ -105,10 +137,19 @@ func allocationGroupAssets(assets []Asset, symbols []cache.Symbol, group int, tr
 		}
 		value := portfolioAssetValue(asset, quotes)
 		total += value
+		quote, quoted := quotes[strings.ToUpper(strings.TrimSpace(asset.Symbol))]
+		quoted = quoted && strings.TrimSpace(asset.Symbol) != ""
+		price := asset.AverageCost
+		if quoted {
+			price = quote.Price
+		}
 		rows = append(rows, allocationAssetRow{
 			name:     truncate(asset.Name(), allocationDetailAssetWidth),
 			quantity: asset.Quantity,
 			value:    value,
+			price:    price,
+			quoted:   quoted,
+			invested: asset.TotalCost,
 		})
 	}
 
@@ -152,7 +193,7 @@ func detailCells(widths []int, values []string) string {
 	return strings.Join(cells, " ")
 }
 
-func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow, width int) string {
+func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow, width, visible int) string {
 	tr := s.ctx.tr
 	widths := detailWidths(width)
 	lines := []string{faintStyle.Render(detailCells(widths, []string{
@@ -163,7 +204,9 @@ func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow, width in
 		tr.T(i18n.AllocationColumnGoal),
 	}))}
 	color := lipgloss.NewStyle().Foreground(classColor(s.group))
-	for _, row := range rows {
+	end := min(len(rows), s.offset+visible)
+	for i := s.offset; i < end; i++ {
+		row := rows[i]
 		line := detailCells(widths, []string{
 			"  " + row.name,
 			fmt.Sprintf("%d", row.quantity),
@@ -171,7 +214,14 @@ func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow, width in
 			tr.FormatNumber(row.share) + "%",
 			tr.FormatNumber(row.targetShare) + "%",
 		})
+		if i == s.cursor {
+			lines = append(lines, focusRow("›"+line[1:], width))
+			continue
+		}
 		lines = append(lines, color.Render("▌")+textStyle.Render(line[1:]))
+	}
+	for len(lines) < visible+1 {
+		lines = append(lines, "")
 	}
 	return strings.Join(lines, "\n")
 }
@@ -189,4 +239,24 @@ func (s *allocationDetailScreen) renderTotal(rows []allocationAssetRow, width in
 		s.ctx.tr.FormatNumber(100) + "%",
 		s.ctx.tr.FormatNumber(100) + "%",
 	}))
+}
+
+// renderFocused spells out how the focused asset's value is reached, so it
+// can be checked against a broker statement: quantity × price = value, what
+// was invested and the return on it.
+func (s *allocationDetailScreen) renderFocused(row allocationAssetRow) string {
+	tr := s.ctx.tr
+	math := fmt.Sprintf("%d × R$ %s = R$ %s", row.quantity, tr.FormatNumber(row.price), tr.FormatNumber(row.value))
+	parts := []string{
+		strongStyle.Render(strings.TrimSpace(row.name)) + "  " + textStyle.Render(math),
+		mutedStyle.Render(tr.T(i18n.AllocationDetailInvested) + " R$ " + tr.FormatNumber(row.invested)),
+	}
+	if row.invested != 0 {
+		change := 100 * (row.value - row.invested) / row.invested
+		parts = append(parts, signedStyle(change).Render(formatPct(tr, change)))
+	}
+	if !row.quoted {
+		parts = append(parts, faintStyle.Render(tr.T(i18n.AllocationDetailNoQuote)))
+	}
+	return strings.Join(parts, mutedStyle.Render(" · "))
 }
