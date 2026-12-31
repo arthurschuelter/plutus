@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/arthurschuelter/plutus/internal/api/cache"
@@ -15,9 +16,14 @@ type Provider interface {
 	Fetch(ctx context.Context, symbols []string) ([]cache.Symbol, error)
 }
 
+// FreshFor is how long a fetched price counts as current. Within it, a symbol
+// is not fetched again except by an explicit refresh.
+const FreshFor = 24 * time.Hour
+
 // Store lists the symbols that have market quotes and saves their prices.
 type Store interface {
 	QuotedSymbols(ctx context.Context) ([]string, error)
+	StaleSymbols(ctx context.Context, since time.Time) ([]string, error)
 	SavePrices(ctx context.Context, date time.Time, quotes []cache.Symbol) error
 }
 
@@ -76,8 +82,9 @@ func (r *Refresher) Refresh(ctx context.Context) ([]cache.Symbol, error) {
 	return r.cache.Refresh(ctx)
 }
 
-// FetchPrices updates stored prices from the provider and logs the outcome.
-// A failure never stops the caller; the last stored prices stay in use.
+// FetchPrices updates every stored price from the provider, however recent,
+// and logs the outcome. It backs the explicit refresh. A failure never stops
+// the caller; the last stored prices stay in use.
 func (r *Refresher) FetchPrices(ctx context.Context) {
 	if r.provider == nil {
 		log.Println("asset prices not fetched: API_TOKEN is not set")
@@ -91,17 +98,67 @@ func (r *Refresher) FetchPrices(ctx context.Context) {
 	log.Printf("asset prices fetched for %d assets", n)
 }
 
-// FetchSymbols updates the stored prices of the given symbols only, such as
-// an asset that was just bought, and logs the outcome. Like FetchPrices it
-// never fails the caller, and it does not touch the quote cache.
+// FetchStalePrices fetches only the symbols whose price was not fetched in
+// the last FreshFor, so each asset costs at most one provider request a day.
+// It runs at startup and logs the outcome; a failure never stops the caller.
+func (r *Refresher) FetchStalePrices(ctx context.Context) {
+	if r.provider == nil {
+		log.Println("asset prices not fetched: API_TOKEN is not set")
+		return
+	}
+	stale, err := r.store.StaleSymbols(ctx, r.now().Add(-FreshFor))
+	if err != nil {
+		log.Printf("asset prices not fetched: %v", err)
+		return
+	}
+	if len(stale) == 0 {
+		log.Println("asset prices not fetched: all were fetched in the last 24h")
+		return
+	}
+	n, err := fetchAndSave(ctx, r.store, r.provider, stale, r.now())
+	if err != nil {
+		log.Printf("asset prices fetched for %d of %d not fetched in the last 24h, with errors: %v", n, len(stale), err)
+		return
+	}
+	log.Printf("asset prices fetched for %d assets not fetched in the last 24h", n)
+}
+
+// FetchSymbols fetches the given symbols, such as an asset that was just
+// bought, skipping any fetched in the last FreshFor. It logs the outcome,
+// never fails the caller and does not touch the quote cache.
 func (r *Refresher) FetchSymbols(ctx context.Context, symbols []string) {
 	if r.provider == nil || len(symbols) == 0 {
 		return
 	}
-	n, err := fetchAndSave(ctx, r.store, r.provider, symbols, r.now())
+	stale, err := r.store.StaleSymbols(ctx, r.now().Add(-FreshFor))
 	if err != nil {
-		log.Printf("asset prices fetched for %d of %v, with errors: %v", n, symbols, err)
+		log.Printf("asset prices for %v not fetched: %v", symbols, err)
 		return
 	}
-	log.Printf("asset prices fetched for %v", symbols)
+	due := intersect(symbols, stale)
+	if len(due) == 0 {
+		return
+	}
+	n, err := fetchAndSave(ctx, r.store, r.provider, due, r.now())
+	if err != nil {
+		log.Printf("asset prices fetched for %d of %v, with errors: %v", n, due, err)
+		return
+	}
+	log.Printf("asset prices fetched for %v", due)
+}
+
+// intersect returns the symbols that are also in stale, compared upper-case.
+func intersect(symbols, stale []string) []string {
+	isStale := make(map[string]bool, len(stale))
+	for _, symbol := range stale {
+		isStale[strings.ToUpper(strings.TrimSpace(symbol))] = true
+	}
+	var due []string
+	for _, symbol := range symbols {
+		key := strings.ToUpper(strings.TrimSpace(symbol))
+		if isStale[key] {
+			due = append(due, key)
+		}
+	}
+	return due
 }

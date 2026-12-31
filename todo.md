@@ -9,7 +9,7 @@
 - [ ] Create users from the API (today: SQL)
 - [ ] Transaction history: `GET /transactions?user=<id>` and a TUI screen showing buy/sell/adjust entries
 - [ ] Validation and error UX: consistent API error payloads/status codes, inline TUI validation, clear server error messages
-- [ ] Fetch brapi.dev prices once a day while the API keeps running (today: on start, `make refresh` and TUI `r`)
+- [ ] Fetch brapi.dev prices once a day while the API keeps running (today: at startup, for assets not fetched in the last 24h, and with `make refresh`)
 
 ## Later / Ideas
 - [ ] Rebalancing suggestions: show how much to buy/sell per asset to match profile targets

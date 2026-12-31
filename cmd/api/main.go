@@ -53,7 +53,7 @@ func main() {
 	prices := quotes.NewRefresher(st, quoteProvider(), symbols)
 
 	fetchCtx, cancelFetch := context.WithTimeout(context.Background(), priceFetchTimeout)
-	prices.FetchPrices(fetchCtx)
+	prices.FetchStalePrices(fetchCtx) // at most once a day per asset
 	cancelFetch()
 
 	logPriceUpdate(ctx, st)

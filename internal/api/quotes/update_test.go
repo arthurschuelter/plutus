@@ -11,6 +11,8 @@ import (
 
 type fakeStore struct {
 	symbols  []string
+	stale    []string
+	since    time.Time
 	listErr  error
 	saveErr  error
 	saved    []cache.Symbol
@@ -19,19 +21,26 @@ type fakeStore struct {
 
 func (f *fakeStore) QuotedSymbols(context.Context) ([]string, error) { return f.symbols, f.listErr }
 
+func (f *fakeStore) StaleSymbols(_ context.Context, since time.Time) ([]string, error) {
+	f.since = since
+	return f.stale, f.listErr
+}
+
 func (f *fakeStore) SavePrices(_ context.Context, date time.Time, quotes []cache.Symbol) error {
 	f.saved, f.savedDay = quotes, date
 	return f.saveErr
 }
 
 type fakeProvider struct {
-	quotes []cache.Symbol
-	err    error
-	calls  int
+	quotes    []cache.Symbol
+	err       error
+	calls     int
+	requested [][]string
 }
 
-func (f *fakeProvider) Fetch(context.Context, []string) ([]cache.Symbol, error) {
+func (f *fakeProvider) Fetch(_ context.Context, symbols []string) ([]cache.Symbol, error) {
 	f.calls++
+	f.requested = append(f.requested, symbols)
 	return f.quotes, f.err
 }
 
@@ -111,7 +120,7 @@ func TestRefresherFetchFailureStillRefreshesCache(t *testing.T) {
 }
 
 func TestRefresherFetchSymbolsSavesOnlyThose(t *testing.T) {
-	store := &fakeStore{symbols: []string{"BBAS3", "PETR4"}}
+	store := &fakeStore{symbols: []string{"BBAS3", "PETR4"}, stale: []string{"BBAS3", "WEGE3"}}
 	provider := &fakeProvider{quotes: []cache.Symbol{{Name: "WEGE3", Price: 47.27}}}
 	r := NewRefresher(store, provider, &fakeCache{})
 	r.now = func() time.Time { return now }
@@ -130,5 +139,47 @@ func TestRefresherFetchSymbolsSkipsWithoutProviderOrSymbols(t *testing.T) {
 	NewRefresher(&fakeStore{}, provider, &fakeCache{}).FetchSymbols(context.Background(), nil)
 	if provider.calls != 0 {
 		t.Fatalf("provider called %d times for no symbols", provider.calls)
+	}
+}
+
+func TestRefresherFetchSymbolsSkipsFreshSymbols(t *testing.T) {
+	store := &fakeStore{stale: []string{"PETR4"}}
+	provider := &fakeProvider{}
+	NewRefresher(store, provider, &fakeCache{}).FetchSymbols(context.Background(), []string{"bbas3"})
+	if provider.calls != 0 {
+		t.Fatalf("fetched %v, but BBAS3 was fetched in the last 24h", provider.requested)
+	}
+}
+
+func TestRefresherFetchStalePricesFetchesOnlyStale(t *testing.T) {
+	store := &fakeStore{symbols: []string{"BBAS3", "PETR4", "WEGE3"}, stale: []string{"WEGE3"}}
+	provider := &fakeProvider{quotes: []cache.Symbol{{Name: "WEGE3", Price: 47.27}}}
+	r := NewRefresher(store, provider, &fakeCache{})
+	r.now = func() time.Time { return now }
+
+	r.FetchStalePrices(context.Background())
+
+	if len(provider.requested) != 1 || len(provider.requested[0]) != 1 || provider.requested[0][0] != "WEGE3" {
+		t.Fatalf("requested = %v, want only [WEGE3]", provider.requested)
+	}
+	if want := now.Add(-FreshFor); !store.since.Equal(want) {
+		t.Errorf("stale since = %v, want %v", store.since, want)
+	}
+	if len(store.saved) != 1 || store.saved[0].Name != "WEGE3" {
+		t.Errorf("saved = %v", store.saved)
+	}
+}
+
+func TestRefresherFetchStalePricesSkipsWhenAllFresh(t *testing.T) {
+	provider := &fakeProvider{}
+	NewRefresher(&fakeStore{symbols: []string{"BBAS3"}}, provider, &fakeCache{}).FetchStalePrices(context.Background())
+	if provider.calls != 0 {
+		t.Fatalf("provider called %d times with nothing stale", provider.calls)
+	}
+
+	NewRefresher(&fakeStore{stale: []string{"BBAS3"}, listErr: errors.New("db")}, provider, &fakeCache{}).FetchStalePrices(context.Background())
+	NewRefresher(&fakeStore{stale: []string{"BBAS3"}}, nil, &fakeCache{}).FetchStalePrices(context.Background())
+	if provider.calls != 0 {
+		t.Fatalf("provider called after a store error or without a provider")
 	}
 }

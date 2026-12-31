@@ -112,7 +112,7 @@
   <tr><td>Suggest known assets</td><td><code>GET /assets/known</code></td><td><code>store/purchase.go · KnownAssets</code></td></tr>
   <tr><td>Record a purchase (new or held asset)</td><td><code>POST /assets?user=&lt;id&gt;</code></td><td><code>store/purchase.go · AddAsset</code></td></tr>
   <tr><td>Correct a quantity or cost</td><td><code>PATCH /assets?user=&lt;id&gt;</code></td><td><code>store/update.go · UpdateAsset</code></td></tr>
-  <tr><td>Fetch market prices</td><td>at startup, after a B3 purchase, <code>POST /symbols/refresh</code></td><td><code>quotes/update.go</code></td></tr>
+  <tr><td>Fetch market prices</td><td>once per asset per 24 h: at startup and after buying a B3 asset; <code>POST /symbols/refresh</code> forces all</td><td><code>quotes/update.go</code></td></tr>
   <tr><td>Record growth history</td><td>at startup, after each purchase or edit</td><td><code>store/history.go</code></td></tr>
 </table>
 
@@ -139,8 +139,8 @@
 
     <rect x="370" y="46" width="160" height="70" rx="5" fill="#fff" stroke="#1f6f78"/>
     <text x="382" y="66" font-weight="700">3 · Prices</text>
-    <text x="382" y="82" font-size="9.5" fill="#5b6476">B3: fetch this symbol</text>
-    <text x="382" y="95" font-size="9.5" fill="#5b6476">from brapi.dev</text>
+    <text x="382" y="82" font-size="9.5" fill="#5b6476">B3, not fetched in 24 h:</text>
+    <text x="382" y="95" font-size="9.5" fill="#5b6476">fetch from brapi.dev</text>
     <text x="382" y="108" font-size="9.5" fill="#5b6476">refresh the Redis cache</text>
 
     <rect x="542" y="46" width="154" height="70" rx="5" fill="#fff" stroke="#1f6f78"/>
@@ -192,7 +192,7 @@ $ curl -s -X POST 'localhost:8080/assets?user=3' \
       <li>Insert a <code>buy</code> at the unit price.</li>
       <li>If the asset has no stored price at all, store the unit price as today's close, so it is valued straight away.</li>
     </ul></li>
-  <li><b>Prices.</b> For a B3 asset, fetch its quote from brapi.dev and save it (<code>Refresher.FetchSymbols</code>). Then refresh the Redis cache. A failed fetch is only logged, and the purchase stands.</li>
+  <li><b>Prices.</b> For a B3 asset not fetched in the last 24 hours (in practice, a new one), fetch its quote from brapi.dev and save it (<code>Refresher.FetchSymbols</code>). Then refresh the Redis cache. A failed fetch is only logged, and the purchase stands.</li>
   <li><b>Snapshot.</b> <code>RecordSnapshot</code> writes today's growth row, using the fresh price (guide 1).</li>
   <li><b>Reply</b> 201 with the asset and the user's updated holdings. <code>asset.price</code> is the price stored when the purchase was saved, before the fetch in step 3.</li>
 </ol>

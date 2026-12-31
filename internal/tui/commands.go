@@ -139,27 +139,6 @@ func fetchHistory(baseURL, userID string) tea.Cmd {
 	}
 }
 
-// refreshSymbols asks the API to fetch fresh market prices and returns them.
-// The API fetches every quote first, so it gets a longer timeout.
-func refreshSymbols(baseURL string) tea.Cmd {
-	return func() tea.Msg {
-		client := &http.Client{Timeout: 30 * time.Second}
-		resp, err := client.Post(endpoint(baseURL, "/symbols/refresh"), "application/json", nil)
-		if err != nil {
-			return symbolsMsg{err: fmt.Errorf("refresh symbols: %w", err)}
-		}
-		defer func() { _ = resp.Body.Close() }()
-		if resp.StatusCode != http.StatusOK {
-			return symbolsMsg{err: fmt.Errorf("refresh symbols: HTTP %s", resp.Status)}
-		}
-		var data symbolsResponse
-		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-			return symbolsMsg{err: fmt.Errorf("decode: %w", err)}
-		}
-		return symbolsMsg{symbols: data.Symbols}
-	}
-}
-
 type knownAssetsResponse struct {
 	Assets []portfolio.KnownAsset `json:"assets"`
 }

@@ -192,7 +192,7 @@
     <text x="95" y="340" fill="#5b6476" font-size="9.5">The client should then re-read GET /history; the TUI does this on its own.</text>
   </g>
 </svg>
-<figcaption><b>Figure 2.</b> A successful edit writes a snapshot before the response is sent. A purchase (<code>POST /assets</code>, guide 2) does the same, after fetching the new asset's price. Startup runs the same <code>RecordSnapshot</code> for every user, after migrations, the brapi.dev price fetch and the Redis cache reset.</figcaption>
+<figcaption><b>Figure 2.</b> A successful edit writes a snapshot before the response is sent. A purchase (<code>POST /assets</code>, guide 2) does the same, after fetching a new asset's price. Startup runs the same <code>RecordSnapshot</code> for every user, after migrations, the brapi.dev fetch of prices older than 24 hours, and the Redis cache reset.</figcaption>
 </figure>
 
 <table>

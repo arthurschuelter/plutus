@@ -109,8 +109,8 @@ func TestReloadRefetchesFromAPI(t *testing.T) {
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
 
 	model = press(t, model, keyRune('r'))
-	if stub.assets != 2 || stub.symbols != 1 || stub.refreshes != 1 {
-		t.Fatalf("API hits after reload: assets=%d symbols=%d refreshes=%d, want 2, 1, 1",
+	if stub.assets != 2 || stub.symbols != 2 || stub.refreshes != 0 {
+		t.Fatalf("API hits after reload: assets=%d symbols=%d refreshes=%d, want 2, 2, 0",
 			stub.assets, stub.symbols, stub.refreshes)
 	}
 	if got := model.View(); !strings.Contains(got, "PETR4") {
