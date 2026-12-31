@@ -39,3 +39,29 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	response.WriteJSON(w, Response{Symbols: symbols})
 }
+
+// Refresher reloads symbol prices from the source of truth, bypassing caches.
+type Refresher interface {
+	Refresh(ctx context.Context) ([]cache.Symbol, error)
+}
+
+// RefreshHandler forces a reload of the current symbol prices.
+type RefreshHandler struct {
+	refresher Refresher
+}
+
+// NewRefresh creates a handler that refreshes symbol prices.
+func NewRefresh(refresher Refresher) *RefreshHandler {
+	return &RefreshHandler{refresher: refresher}
+}
+
+func (h *RefreshHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	symbols, err := h.refresher.Refresh(r.Context())
+	if err != nil {
+		log.Printf("refresh symbols: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	log.Printf("asset prices refreshed (%d symbols)", len(symbols))
+	response.WriteJSON(w, Response{Symbols: symbols})
+}

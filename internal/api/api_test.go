@@ -22,6 +22,10 @@ func (f fakeStore) Symbols(context.Context) ([]cache.Symbol, error) {
 	return f.symbols, nil
 }
 
+func (f fakeStore) Refresh(context.Context) ([]cache.Symbol, error) {
+	return f.symbols, nil
+}
+
 func (f fakeStore) Users(context.Context) ([]portfolio.User, error) {
 	return f.users, nil
 }
@@ -110,6 +114,12 @@ func TestRoutes(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Errorf("PATCH /assets status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/symbols/refresh", nil))
+	if rec.Code != http.StatusOK {
+		t.Errorf("POST /symbols/refresh status = %d, want %d", rec.Code, http.StatusOK)
 	}
 
 	rec = httptest.NewRecorder()

@@ -136,3 +136,23 @@ func fetchHistory(baseURL, userID string) tea.Cmd {
 		return historyMsg{userID: userID, points: data.History}
 	}
 }
+
+// refreshSymbols asks the API to reload quotes past its cache and returns them.
+func refreshSymbols(baseURL string) tea.Cmd {
+	return func() tea.Msg {
+		client := &http.Client{Timeout: 10 * time.Second}
+		resp, err := client.Post(endpoint(baseURL, "/symbols/refresh"), "application/json", nil)
+		if err != nil {
+			return symbolsMsg{err: fmt.Errorf("refresh symbols: %w", err)}
+		}
+		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode != http.StatusOK {
+			return symbolsMsg{err: fmt.Errorf("refresh symbols: HTTP %s", resp.Status)}
+		}
+		var data symbolsResponse
+		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+			return symbolsMsg{err: fmt.Errorf("decode: %w", err)}
+		}
+		return symbolsMsg{symbols: data.Symbols}
+	}
+}

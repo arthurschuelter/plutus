@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"time"
 
@@ -22,12 +23,24 @@ type Store interface {
 	History(ctx context.Context, userID string) ([]portfolio.HistoryPoint, error)
 }
 
+// Symbols serves symbol prices and can force them to reload past any cache.
+type Symbols interface {
+	symbolshandler.Store
+	symbolshandler.Refresher
+}
+
 // NewHandler builds the HTTP router for the API.
-func NewHandler(store Store, symbols symbolshandler.Store) http.Handler {
+func NewHandler(store Store, symbols Symbols) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /symbols", symbolshandler.New(symbols))
+	mux.Handle("POST /symbols/refresh", symbolshandler.NewRefresh(symbols))
 	mux.Handle("GET /assets", assetshandler.New(store))
-	mux.Handle("PATCH /assets", assetshandler.NewEdit(store))
+	mux.Handle("PATCH /assets", assetshandler.NewEdit(store).AfterEdit(func(ctx context.Context) {
+		// An edit can save a new price; refresh so the cache does not hide it.
+		if _, err := symbols.Refresh(ctx); err != nil {
+			log.Printf("refresh symbols after edit: %v", err)
+		}
+	}))
 	mux.Handle("GET /history", historyhandler.New(store))
 	mux.Handle("GET /users", usershandler.New(store))
 	mux.Handle("PATCH /users", usershandler.NewEdit(store))

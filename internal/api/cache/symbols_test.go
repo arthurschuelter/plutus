@@ -124,3 +124,40 @@ func TestCachedSymbolsWithoutCache(t *testing.T) {
 		t.Fatalf("symbols = %+v, want %+v", symbols, want)
 	}
 }
+
+func TestCachedSymbolsRefreshBypassesCache(t *testing.T) {
+	want := []Symbol{{Name: "PETR4", Price: 42.5}}
+	store := &fakeSymbolStore{symbols: want}
+	cache := &fakeSymbolCache{symbols: []Symbol{{Name: "PETR4", Price: 41.01}}, ok: true}
+
+	symbols, err := NewCachedSymbols(store, cache).Refresh(context.Background())
+	if err != nil {
+		t.Fatalf("Refresh: %v", err)
+	}
+	if store.calls != 1 || len(symbols) != 1 || symbols[0].Price != 42.5 {
+		t.Fatalf("Refresh = %+v (store calls %d), want fresh store price", symbols, store.calls)
+	}
+	if cache.setCalls != 1 || cache.setSymbols[0].Price != 42.5 {
+		t.Fatalf("cache not overwritten: calls=%d symbols=%+v", cache.setCalls, cache.setSymbols)
+	}
+}
+
+func TestCachedSymbolsRefreshToleratesCacheFailure(t *testing.T) {
+	store := &fakeSymbolStore{symbols: []Symbol{{Name: "PETR4", Price: 42.5}}}
+	cache := &fakeSymbolCache{setErr: errors.New("redis down")}
+
+	if _, err := NewCachedSymbols(store, cache).Refresh(context.Background()); err != nil {
+		t.Fatalf("Refresh with failing cache: %v", err)
+	}
+	if _, err := NewCachedSymbols(store, nil).Refresh(context.Background()); err != nil {
+		t.Fatalf("Refresh without cache: %v", err)
+	}
+}
+
+func TestCachedSymbolsRefreshStoreError(t *testing.T) {
+	cache := &fakeSymbolCache{}
+	_, err := NewCachedSymbols(&fakeSymbolStore{err: errors.New("db down")}, cache).Refresh(context.Background())
+	if err == nil || cache.setCalls != 0 {
+		t.Fatalf("Refresh err=%v setCalls=%d, want error and no cache write", err, cache.setCalls)
+	}
+}

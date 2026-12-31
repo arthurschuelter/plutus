@@ -219,12 +219,13 @@ func (m *Model) finishFetch(err error) {
 	}
 }
 
-// reload resets the loading state and fetches the active user's assets and quotes again.
+// reload resets the loading state, fetches the active user's assets again and
+// forces the API to refresh its cached quotes.
 func (m *Model) reload() tea.Cmd {
 	m.ctx.loading = true
 	m.ctx.err = nil
 	m.ctx.pending = 2
-	return tea.Batch(fetchAssets(m.ctx.apiURL, m.ctx.user.ID), fetchSymbols(m.ctx.apiURL))
+	return tea.Batch(fetchAssets(m.ctx.apiURL, m.ctx.user.ID), refreshSymbols(m.ctx.apiURL))
 }
 
 // navigate switches to the target screen, handing the optional selection to

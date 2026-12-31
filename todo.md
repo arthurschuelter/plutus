@@ -8,9 +8,8 @@
 - [ ] Add and remove assets from the TUI/API, not just edit existing holdings
 - [ ] Transaction history: `GET /transactions?user=<id>` and a TUI screen showing buy/sell/adjust entries
 - [ ] Validation and error UX: consistent API error payloads/status codes, inline TUI validation, clear server error messages
-- [ ] Price and symbol refresh: manual refresh key in the TUI, cache invalidation, graceful fallback when the price provider fails
+- [ ] Price and symbol refresh: graceful fallback when the price provider fails (manual `r` refresh and cache refresh after edits are done)
 - [ ] Fetch quotes from a price provider into PostgreSQL and Redis (startup and daily), since prices now only change through asset edits
-- [ ] Invalidate the Redis quote cache after an asset edit saves a new price
 
 ## Later / Ideas
 - [ ] Rebalancing suggestions: show how much to buy/sell per asset to match profile targets

@@ -23,12 +23,20 @@ type EditStore interface {
 
 // EditHandler serves updates to individual holdings.
 type EditHandler struct {
-	store EditStore
+	store     EditStore
+	afterEdit func(context.Context)
 }
 
 // NewEdit creates a handler for updating a user's assets.
 func NewEdit(store EditStore) *EditHandler {
 	return &EditHandler{store: store}
+}
+
+// AfterEdit registers fn to run after each successful update, before the
+// response is written. It is used to refresh cached prices.
+func (h *EditHandler) AfterEdit(fn func(context.Context)) *EditHandler {
+	h.afterEdit = fn
+	return h
 }
 
 func (h *EditHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -62,6 +70,9 @@ func (h *EditHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// The edit already succeeded; a missing history point must not undo it.
 	if err := h.store.RecordSnapshot(r.Context(), userID, time.Now()); err != nil {
 		log.Printf("record snapshot after edit: %v", err)
+	}
+	if h.afterEdit != nil {
+		h.afterEdit(r.Context())
 	}
 	response.WriteJSON(w, Response{Assets: assets})
 }

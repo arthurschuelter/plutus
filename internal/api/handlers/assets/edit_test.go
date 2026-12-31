@@ -202,3 +202,23 @@ func TestEditHandlerFailedEditSkipsSnapshot(t *testing.T) {
 		}
 	}
 }
+
+func TestEditHandlerRunsAfterEditOnlyOnSuccess(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err  error
+		want int
+	}{
+		"success":     {want: 1},
+		"failed edit": {err: portfolio.ErrAssetNotFound, want: 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			calls := 0
+			store := &fakeEditStore{err: tc.err, assets: []portfolio.Asset{{Symbol: "PETR4", Quantity: 15}}}
+			req := httptest.NewRequest(http.MethodPatch, "/assets?user=1", strings.NewReader(`{"symbol":"PETR4","quantity":15}`))
+			NewEdit(store).AfterEdit(func(context.Context) { calls++ }).ServeHTTP(httptest.NewRecorder(), req)
+			if calls != tc.want {
+				t.Fatalf("afterEdit calls = %d, want %d", calls, tc.want)
+			}
+		})
+	}
+}

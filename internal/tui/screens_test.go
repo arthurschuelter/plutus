@@ -22,6 +22,7 @@ type profileUpdate struct {
 type apiStub struct {
 	assets            int
 	symbols           int
+	refreshes         int
 	luiza             int
 	updates           []portfolio.AssetUpdate
 	profileUpdates    []profileUpdate
@@ -130,14 +131,21 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(historyResponse{History: append([]portfolio.HistoryPoint{}, stub.history...)})
 	})
-	mux.HandleFunc("GET /symbols", func(w http.ResponseWriter, r *http.Request) {
-		stub.symbols++
+	writeSymbols := func(w http.ResponseWriter) {
 		symbols := make([]cache.Symbol, 0, len(stub.prices))
 		for name, price := range stub.prices {
 			symbols = append(symbols, cache.Symbol{Name: name, Price: price})
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(symbolsResponse{Symbols: symbols})
+	}
+	mux.HandleFunc("GET /symbols", func(w http.ResponseWriter, _ *http.Request) {
+		stub.symbols++
+		writeSymbols(w)
+	})
+	mux.HandleFunc("POST /symbols/refresh", func(w http.ResponseWriter, _ *http.Request) {
+		stub.refreshes++
+		writeSymbols(w)
 	})
 
 	srv := httptest.NewServer(mux)
@@ -240,8 +248,9 @@ func TestReloadRefetchesFromAPI(t *testing.T) {
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
 
 	model = press(t, model, keyRune('r'))
-	if stub.assets != 2 || stub.symbols != 2 {
-		t.Fatalf("API hits after reload: assets=%d symbols=%d, want 2 each", stub.assets, stub.symbols)
+	if stub.assets != 2 || stub.symbols != 1 || stub.refreshes != 1 {
+		t.Fatalf("API hits after reload: assets=%d symbols=%d refreshes=%d, want 2, 1, 1",
+			stub.assets, stub.symbols, stub.refreshes)
 	}
 	if got := model.View(); !strings.Contains(got, "PETR4") {
 		t.Fatalf("expected stocks table after reload:\n%s", got)

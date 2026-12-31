@@ -48,3 +48,29 @@ func TestHandlerStoreError(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
 }
+
+func (f fakeStore) Refresh(context.Context) ([]cache.Symbol, error) {
+	return f.symbols, f.err
+}
+
+func TestRefreshHandler(t *testing.T) {
+	rec := httptest.NewRecorder()
+	NewRefresh(fakeStore{symbols: []cache.Symbol{{Name: "PETR4", Price: 12.5}}}).
+		ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/symbols/refresh", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	var got Response
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || len(got.Symbols) != 1 {
+		t.Fatalf("response = %s (err %v), want one symbol", rec.Body.String(), err)
+	}
+}
+
+func TestRefreshHandlerError(t *testing.T) {
+	rec := httptest.NewRecorder()
+	NewRefresh(fakeStore{err: errors.New("boom")}).
+		ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/symbols/refresh", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+}

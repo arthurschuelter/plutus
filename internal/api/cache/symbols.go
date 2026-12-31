@@ -51,3 +51,18 @@ func (c *CachedSymbols) Symbols(ctx context.Context) ([]Symbol, error) {
 	}
 	return symbols, nil
 }
+
+// Refresh reloads quotes from the store and overwrites the cache, so the next
+// read serves current prices. A cache write failure is logged, not returned.
+func (c *CachedSymbols) Refresh(ctx context.Context) ([]Symbol, error) {
+	symbols, err := c.store.Symbols(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if c.cache != nil {
+		if err := c.cache.SetSymbols(ctx, symbols); err != nil {
+			log.Printf("write symbol cache: %v", err)
+		}
+	}
+	return symbols, nil
+}
