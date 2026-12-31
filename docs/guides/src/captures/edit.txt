@@ -1,0 +1,22 @@
+╭─ Plutus ─────────╮╭─ Edit asset › PETR4 ─────────────────────────────────────────────────────────╮
+│                  ││ PETR4  STK                                                                   │
+│ › Holdings       ││ Current quantity: 10                                                         │
+│   Allocation     ││                                                                              │
+│   Growth         ││ › Quantity: 10                                                               │
+│   Switch profile ││   Invested Value (R$): 100.00                                                │
+│   Switch user    ││                                                                              │
+│   Quit           ││                                                                              │
+│                  ││                                                                              │
+│                  ││                                                                              │
+│                  ││                                                                              │
+│                  ││                                                                              │
+│                  ││                                                                              │
+│                  ││                                                                              │
+│                  ││                                                                              │
+│                  ││                                                                              │
+│                  ││                                                                              │
+│                  ││                                                                              │
+│ Ana              ││                                                                              │
+│ Balanced         ││                                                                              │
+╰──────────────────╯╰──────────────────────────────────────────────────────────────────────────────╯
+ tab switch  ↑/+ increase  ↓/- decrease  enter save  esc back

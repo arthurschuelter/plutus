@@ -1,0 +1,54 @@
+@page { size: A4; margin: 18mm 17mm 18mm 17mm; }
+:root {
+  --ink: #1d2330;
+  --muted: #5b6476;
+  --faint: #6b7486;
+  --rule: #dfe3ea;
+  --panel: #f5f7fa;
+  --accent: #1f6f78;
+  --accent-soft: #e3f0f1;
+  --warm: #b4572e;
+  --warm-soft: #f8ebe4;
+}
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body {
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: var(--ink);
+  font-size: 10pt;
+  line-height: 1.5;
+  margin: 0;
+}
+header.cover { border-bottom: 2px solid var(--ink); padding-bottom: 10pt; margin-bottom: 14pt; }
+header.cover .kicker { font-size: 8.5pt; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+header.cover h1 { font-size: 22pt; line-height: 1.15; margin: 4pt 0 6pt; letter-spacing: -.01em; }
+header.cover .meta { color: var(--muted); font-size: 9pt; }
+h2 { font-size: 13.5pt; margin: 18pt 0 6pt; padding-top: 4pt; break-after: avoid; }
+h2 .n { color: var(--accent); margin-right: 6pt; }
+h3 { font-size: 10.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+p { margin: 0 0 7pt; }
+ul, ol { margin: 0 0 8pt; padding-left: 16pt; }
+li { margin-bottom: 2pt; }
+code, pre, .mono { font-family: "SF Mono", Menlo, Monaco, monospace; }
+code { font-size: 8.6pt; background: var(--panel); padding: 0 3pt; border-radius: 2pt; }
+pre.code {
+  font-size: 8.2pt; line-height: 1.45; background: var(--panel); border-left: 3px solid var(--accent);
+  padding: 7pt 9pt; margin: 4pt 0 10pt; white-space: pre-wrap; break-inside: avoid;
+}
+pre.code .c { color: var(--faint); }
+.summary { background: var(--accent-soft); border-radius: 4pt; padding: 9pt 12pt; margin: 0 0 12pt; }
+.summary p:last-child, .summary ul:last-child { margin-bottom: 0; }
+.note { border-left: 3px solid var(--warm); background: var(--warm-soft); padding: 7pt 10pt; margin: 6pt 0 10pt; break-inside: avoid; }
+.note strong:first-child { color: var(--warm); }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; font-size: 9pt; break-inside: avoid; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 8pt; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1.5px solid var(--ink); padding: 3pt 6pt; }
+td { border-bottom: 1px solid var(--rule); padding: 4pt 6pt; vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+figure { margin: 8pt 0 14pt; break-inside: avoid; }
+figure svg { display: block; width: 100%; height: auto; }
+figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 5pt; }
+figcaption b { color: var(--ink); }
+.term svg { display: block; width: 100%; height: auto; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+.pagebreak { break-before: page; }
+.src { font-size: 8pt; color: var(--faint); }

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plutus · New user adding a stock</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="cover">
+  <div class="kicker">Plutus API · Technical guide 2</div>
+  <h1>A new user adding a stock</h1>
+  <div class="meta">What the API supports today, what still needs the database, and what happens to a stock once it is in a portfolio · as of main <code>ad6b348</code> · 2026-12-31</div>
+</header>
+
+<div class="summary">
+  <p><b>The short answer.</b> The API has <b>no endpoint to create a user</b> and <b>no endpoint to add a stock the user does not hold yet</b>. <code>PATCH /assets</code> only changes holdings that already exist. A new user, their portfolio, the asset row and the first purchase are inserted with SQL, as shown in §3.</p>
+  <p>Once the first purchase is inserted, the API handles the rest:</p>
+  <ul>
+    <li>It lists the user and their holdings.</li>
+    <li>It fetches the stock's price from brapi.dev and values it.</li>
+    <li>It records more buys and sells through <code>PATCH /assets</code>.</li>
+    <li>It snapshots the portfolio for growth tracking.</li>
+  </ul>
+  <p>Adding assets through the API is an open item in <code>todo.md</code>.</p>
+</div>
+
+<h2><span class="n">1</span>Data model</h2>
+<p>Holdings are not stored. They are <b>derived from transactions</b> every time they are read, so “adding a stock” means inserting a transaction against an asset.</p>
+<figure>
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" font-family="Menlo, monospace" font-size="9.5">
+  <defs>
+    <marker id="crow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto"><path d="M0,6 L12,0 M0,6 L12,6 M0,6 L12,12" stroke="#1d2330" fill="none"/></marker>
+  </defs>
+  <g>
+    <!-- users -->
+    <rect x="20" y="20" width="170" height="92" rx="4" fill="#fff" stroke="#1d2330"/>
+    <rect x="20" y="20" width="170" height="22" rx="4" fill="#1d2330"/>
+    <text x="30" y="35" fill="#fff" font-weight="700">users</text>
+    <text x="30" y="58">id          PK</text>
+    <text x="30" y="73">email       UNIQUE</text>
+    <text x="30" y="88">profile     check</text>
+    <text x="30" y="103" fill="#5b6476">created_at</text>
+
+    <!-- portfolios -->
+    <rect x="20" y="170" width="170" height="92" rx="4" fill="#fff" stroke="#1d2330"/>
+    <rect x="20" y="170" width="170" height="22" rx="4" fill="#1d2330"/>
+    <text x="30" y="185" fill="#fff" font-weight="700">portfolios</text>
+    <text x="30" y="208">id          PK</text>
+    <text x="30" y="223">user_id     FK users</text>
+    <text x="30" y="238">name</text>
+    <text x="30" y="253">base_currency</text>
+
+    <!-- transactions -->
+    <rect x="270" y="110" width="190" height="152" rx="4" fill="#e3f0f1" stroke="#1f6f78"/>
+    <rect x="270" y="110" width="190" height="22" rx="4" fill="#1f6f78"/>
+    <text x="280" y="125" fill="#fff" font-weight="700">transactions</text>
+    <text x="280" y="148">id            PK</text>
+    <text x="280" y="163">portfolio_id  FK</text>
+    <text x="280" y="178">asset_id      FK</text>
+    <text x="280" y="193">type   buy|sell|adjust|…</text>
+    <text x="280" y="208">quantity  (sell &lt; 0)</text>
+    <text x="280" y="223">price · amount · fee</text>
+    <text x="280" y="238">executed_at</text>
+    <text x="280" y="253" fill="#1f6f78" font-weight="700">→ holdings are folded from here</text>
+
+    <!-- assets -->
+    <rect x="530" y="20" width="170" height="92" rx="4" fill="#fff" stroke="#1d2330"/>
+    <rect x="530" y="20" width="170" height="22" rx="4" fill="#1d2330"/>
+    <text x="540" y="35" fill="#fff" font-weight="700">assets</text>
+    <text x="540" y="58">id          PK</text>
+    <text x="540" y="73">symbol   ┐ UNIQUE</text>
+    <text x="540" y="88">exchange ┘ B3|FIXED</text>
+    <text x="540" y="103">type · currency</text>
+
+    <!-- prices -->
+    <rect x="530" y="170" width="170" height="77" rx="4" fill="#fff" stroke="#1d2330"/>
+    <rect x="530" y="170" width="170" height="22" rx="4" fill="#1d2330"/>
+    <text x="540" y="185" fill="#fff" font-weight="700">asset_prices</text>
+    <text x="540" y="208">asset_id    PK, FK</text>
+    <text x="540" y="223">price_date  PK</text>
+    <text x="540" y="238">close</text>
+
+    <!-- snapshots -->
+    <rect x="270" y="20" width="190" height="62" rx="4" fill="#fff" stroke="#c9cfd9"/>
+    <text x="280" y="38" font-weight="700" fill="#5b6476">portfolio_snapshots</text>
+    <text x="280" y="55" fill="#5b6476">user_id FK · snapshot_date</text>
+    <text x="280" y="70" fill="#5b6476">value · contributed (guide 1)</text>
+  </g>
+  <g stroke="#1d2330" stroke-width="1.2" fill="none">
+    <path d="M105,112 V166" marker-end="url(#crow)"/>
+    <path d="M190,216 H266" marker-end="url(#crow)"/>
+    <path d="M530,66 C 500,66 490,150 464,160" marker-end="url(#crow)"/>
+    <path d="M615,112 V166" marker-end="url(#crow)"/>
+    <path d="M190,50 H266" stroke="#c9cfd9" marker-end="url(#crow)"/>
+  </g>
+  <g font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="9.5" fill="#5b6476">
+    <text x="112" y="143">1 : n</text><text x="206" y="210">1 : n</text><text x="478" y="102">1 : n</text><text x="622" y="143">1 : n (one per day)</text>
+  </g>
+  <text x="20" y="290" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="9.5" fill="#5b6476">Assets are shared by all users; ownership comes only from a transaction in the user's portfolio.</text>
+</svg>
+<figcaption><b>Figure 1.</b> The tables involved. A user owns a stock only when one of their portfolio's transactions points at that asset and the folded quantity is above zero.</figcaption>
+</figure>
+
+<h2><span class="n">2</span>What the API covers today</h2>
+<table>
+  <tr><th>Step</th><th>How</th><th>Code</th></tr>
+  <tr><td>Create a user</td><td><b>SQL</b> — no endpoint</td><td>—</td></tr>
+  <tr><td>Create their portfolio</td><td><b>SQL</b> — no endpoint</td><td>—</td></tr>
+  <tr><td>Register a stock (<code>assets</code> row)</td><td><b>SQL</b> — skip if any user already holds it</td><td>—</td></tr>
+  <tr><td>First purchase of that stock</td><td><b>SQL</b> — <code>PATCH /assets</code> answers 404 <code>unknown asset</code></td><td><code>store/update.go · holdingIDs</code></td></tr>
+  <tr><td>Set the investor profile</td><td><code>PATCH /users?user=&lt;id&gt;</code></td><td><code>handlers/users/edit.go</code></td></tr>
+  <tr><td>Fetch its market price</td><td>automatic at startup; <code>POST /symbols/refresh</code></td><td><code>quotes/update.go</code></td></tr>
+  <tr><td>Buy or sell more, correct the cost</td><td><code>PATCH /assets?user=&lt;id&gt;</code></td><td><code>store/update.go · UpdateAsset</code></td></tr>
+  <tr><td>Record growth history</td><td>automatic at startup and after each edit</td><td><code>store/history.go</code></td></tr>
+</table>
+
+<figure>
+<svg viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="10.5">
+  <defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d2330"/></marker></defs>
+  <g font-size="9.5" font-weight="600" letter-spacing="1" fill="#5b6476">
+    <text x="20" y="16">ONE-TIME SETUP · SQL</text>
+    <text x="388" y="16">API · AUTOMATIC OR VIA ENDPOINTS</text>
+  </g>
+  <rect x="14" y="24" width="356" height="168" rx="6" fill="#f8ebe4"/>
+  <rect x="382" y="24" width="326" height="168" rx="6" fill="#e3f0f1"/>
+  <g>
+    <rect x="26" y="40" width="160" height="58" rx="5" fill="#fff" stroke="#b4572e"/>
+    <text x="38" y="60" font-weight="700">1 · User + portfolio</text>
+    <text x="38" y="76" font-size="9.5" fill="#5b6476">INSERT users,</text><text x="38" y="89" font-size="9.5" fill="#5b6476">INSERT portfolios</text>
+
+    <rect x="198" y="40" width="160" height="58" rx="5" fill="#fff" stroke="#b4572e"/>
+    <text x="210" y="60" font-weight="700">2 · Asset row</text>
+    <text x="210" y="76" font-size="9.5" fill="#5b6476">INSERT assets</text><text x="210" y="89" font-size="9.5" fill="#5b6476">skip if it exists</text>
+
+    <rect x="112" y="122" width="160" height="58" rx="5" fill="#fff" stroke="#b4572e"/>
+    <text x="124" y="142" font-weight="700">3 · First purchase</text>
+    <text x="124" y="158" font-size="9.5" fill="#5b6476">INSERT transactions</text><text x="124" y="171" font-size="9.5" fill="#5b6476">type = 'buy'</text>
+
+    <rect x="394" y="40" width="148" height="58" rx="5" fill="#fff" stroke="#1f6f78"/>
+    <text x="406" y="60" font-weight="700">4 · Price</text>
+    <text x="406" y="76" font-size="9.5" fill="#5b6476">restart API or</text><text x="406" y="89" font-size="9.5" fill="#5b6476">POST /symbols/refresh</text>
+
+    <rect x="552" y="40" width="148" height="58" rx="5" fill="#fff" stroke="#1f6f78"/>
+    <text x="564" y="60" font-weight="700">5 · Snapshot</text>
+    <text x="564" y="76" font-size="9.5" fill="#5b6476">next startup or</text><text x="564" y="89" font-size="9.5" fill="#5b6476">next PATCH /assets</text>
+
+    <rect x="394" y="122" width="306" height="58" rx="5" fill="#fff" stroke="#1f6f78"/>
+    <text x="406" y="142" font-weight="700">6 · Use it</text>
+    <text x="406" y="158" font-size="9.5" fill="#5b6476">GET /users · GET /assets · GET /symbols · GET /history</text>
+    <text x="406" y="171" font-size="9.5" fill="#5b6476">PATCH /assets to buy or sell more</text>
+  </g>
+  <g stroke="#1d2330" stroke-width="1.3" fill="none">
+    <path d="M186,69 H194" marker-end="url(#f)"/>
+    <path d="M278,98 V110 H192 V118" marker-end="url(#f)"/>
+    <path d="M272,151 H330 V69 H390" marker-end="url(#f)"/>
+    <path d="M542,69 H548" marker-end="url(#f)"/>
+    <path d="M626,98 V118" marker-end="url(#f)"/>
+  </g>
+</svg>
+<figcaption><b>Figure 2.</b> Onboarding a user with their first stock. The warm lane is manual SQL today; the teal lane is handled by the API.</figcaption>
+</figure>
+
+<h2><span class="n">3</span>Setup with SQL</h2>
+<p>Open a shell on the database container (credentials come from <code>.env</code>):</p>
+<pre class="code">$ make db-up
+$ docker exec -it plutus-db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"</pre>
+<p>Then run the three steps in one transaction. The example adds 20 shares of WEGE3 bought at R$ 47.27:</p>
+<pre class="code">BEGIN;
+
+<span class="c">-- 1. user and portfolio. profile: conservative | balanced | aggressive (default balanced)</span>
+INSERT INTO users (email, profile) VALUES ('new.user@example.com', 'balanced');
+INSERT INTO portfolios (user_id, name, base_currency)
+SELECT id, 'Main', 'BRL' FROM users WHERE email = 'new.user@example.com';
+
+<span class="c">-- 2. the asset; a no-op when another user already holds it</span>
+INSERT INTO assets (symbol, exchange, type, currency)
+VALUES ('WEGE3', 'B3', 'stock', 'BRL')
+ON CONFLICT (symbol, exchange) DO NOTHING;
+
+<span class="c">-- 3. the first purchase: quantity &gt; 0, price per share, optional fee</span>
+INSERT INTO transactions (portfolio_id, asset_id, type, quantity, price, fee, executed_at)
+SELECT p.id, a.id, 'buy', 20, 47.27, 0, now()
+FROM portfolios p JOIN users u ON u.id = p.user_id, assets a
+WHERE u.email = 'new.user@example.com' AND a.symbol = 'WEGE3' AND a.exchange = 'B3';
+
+COMMIT;</pre>
+
+<h3>Rules the API relies on</h3>
+<table>
+  <tr><th>Column</th><th>Use</th><th>Why it matters</th></tr>
+  <tr><td><code>users.email</code></td><td>unique</td><td>returned as the user's <code>name</code> by <code>GET /users</code></td></tr>
+  <tr><td><code>portfolios</code></td><td>one per user</td><td><code>PATCH /assets</code> writes to the user's first portfolio by id</td></tr>
+  <tr><td><code>assets.exchange</code></td><td><code>B3</code> for listed assets</td><td>only <code>B3</code> symbols are sent to brapi.dev (<code>Store.QuotedSymbols</code>)</td></tr>
+  <tr><td><code>assets.type</code></td><td>see the table below</td><td>decides the class, and so which edits are allowed</td></tr>
+  <tr><td><code>transactions.quantity</code></td><td>positive for buys, <b>negative for sells</b></td><td>a sell with a positive quantity is ignored by the fold</td></tr>
+  <tr><td><code>transactions.price</code></td><td>price per share</td><td>cost = <code>quantity × price + fee</code>; also counts as contributed money</td></tr>
+</table>
+<table>
+  <tr><th><code>assets.type</code></th><th>Class in the API</th><th>Edited with</th></tr>
+  <tr><td><code>stock</code> (B3 or BRL)</td><td><code>stock</code></td><td rowspan="4">quantity, totalCost</td></tr>
+  <tr><td><code>stock</code> (other market), <code>stock-bdr</code>, <code>bdr</code></td><td><code>stock-bdr</code></td></tr>
+  <tr><td><code>etf</code> · <code>fii</code></td><td><code>etf</code> · <code>fii</code></td></tr>
+  <tr><td><code>crypto</code></td><td><code>crypto</code></td></tr>
+  <tr><td><code>cdb</code> · <code>lca</code> · <code>lci</code> · <code>treasure</code> · <code>fix</code>/<code>bond</code></td><td>fixed income</td><td>price, averagePrice, liquidate</td></tr>
+</table>
+
+<h2 class="pagebreak"><span class="n">4</span>Checking the result through the API</h2>
+<p>The new user is visible at once; no restart is needed for reads.</p>
+<pre class="code">$ curl -s localhost:8080/users
+{"users":[ …, {"id":"3","name":"new.user@example.com","profile":"balanced"} ]}
+
+$ curl -s 'localhost:8080/assets?user=3'
+{"assets":[{"symbol":"WEGE3","label":"WEGE3","quantity":20,
+            "totalCost":945.4,"averageCost":47.27,"class":"stock"}]}
+
+<span class="c"># fetch WEGE3 from brapi.dev now instead of waiting for the next restart</span>
+$ make refresh            <span class="c"># POST /symbols/refresh</span>
+asset prices refreshed on http://localhost:8080
+
+$ curl -s localhost:8080/symbols | grep -o '{"Name":"WEGE3"[^}]*}'
+{"Name":"WEGE3","Price":47.27}</pre>
+<ul>
+  <li><b>Before the first price fetch</b>, WEGE3 has no quote and is valued at its average cost (guide 1, §3).</li>
+  <li><b>The price fetch</b> runs <code>quotes.Refresher</code>:
+    <ol>
+      <li><code>QuotedSymbols</code> lists every distinct <code>B3</code> symbol.</li>
+      <li>Brapi fetches them one at a time, retrying on HTTP 429.</li>
+      <li><code>SavePrices</code> upserts today's close.</li>
+      <li>The Redis key <code>plutus:symbols:latest</code> is rewritten with a 12-hour TTL.</li>
+    </ol>
+    It needs <code>API_TOKEN</code>; without one it logs <code>asset prices not fetched</code> and serves stored prices.</li>
+  <li><b>Growth history</b> stays empty (<code>{"history":[]}</code>) until the next API startup or the first <code>PATCH /assets</code> for this user. <code>make refresh</code> does not write a snapshot.</li>
+</ul>
+
+<h2><span class="n">5</span>Buying more: <code>PATCH /assets</code></h2>
+<p>Once the stock is held, the API records further buys and sells. The client sends the <b>target</b> state, and the store turns the difference into transactions.</p>
+<pre class="code">$ curl -s -X PATCH 'localhost:8080/assets?user=3' \
+    -H 'Content-Type: application/json' \
+    -d '{"symbol":"WEGE3","quantity":30}'
+{"assets":[{"symbol":"WEGE3","quantity":30,"totalCost":1418.1,"averageCost":47.27,"class":"stock"}]}
+
+<span class="c"># set the true cost in the same call (e.g. the broker charged R$ 1,421.00 in total)</span>
+$ curl -s -X PATCH 'localhost:8080/assets?user=3' -d '{"symbol":"WEGE3","quantity":30,"totalCost":1421}'</pre>
+
+<figure>
+<svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="10.5">
+  <defs><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d2330"/></marker></defs>
+  <g>
+    <rect x="20" y="20" width="200" height="46" rx="5" fill="#f5f7fa" stroke="#c9cfd9"/>
+    <text x="32" y="39" font-weight="700">Request</text>
+    <text x="32" y="56" font-family="Menlo, monospace" font-size="9.5">{symbol, quantity?, totalCost?}</text>
+
+    <rect x="20" y="96" width="200" height="60" rx="5" fill="#fff" stroke="#1d2330"/>
+    <text x="32" y="115" font-weight="700">Find the holding</text>
+    <text x="32" y="131" font-size="9.5" fill="#5b6476">user's GET /assets list, by symbol</text>
+    <text x="32" y="146" font-size="9.5" fill="#b4572e">not held → 404 unknown asset</text>
+
+    <rect x="20" y="186" width="200" height="60" rx="5" fill="#fff" stroke="#1d2330"/>
+    <text x="32" y="205" font-weight="700">Check the shape</text>
+    <text x="32" y="221" font-size="9.5" fill="#5b6476">by class (table below)</text>
+    <text x="32" y="236" font-size="9.5" fill="#b4572e">wrong fields → 400 invalid asset update</text>
+
+    <rect x="270" y="96" width="210" height="80" rx="5" fill="#e3f0f1" stroke="#1f6f78"/>
+    <text x="282" y="115" font-weight="700">quantity given</text>
+    <text x="282" y="132" font-size="9.5">Δ = quantity − current</text>
+    <text x="282" y="147" font-size="9.5">Δ &gt; 0 → <tspan font-family="Menlo, monospace">buy Δ</tspan>,  Δ &lt; 0 → <tspan font-family="Menlo, monospace">sell Δ</tspan></text>
+    <text x="282" y="162" font-size="9.5" fill="#5b6476">at the latest close, else avg cost</text>
+
+    <rect x="270" y="196" width="210" height="64" rx="5" fill="#e3f0f1" stroke="#1f6f78"/>
+    <text x="282" y="215" font-weight="700">totalCost given</text>
+    <text x="282" y="232" font-size="9.5">δ = totalCost − cost after the step above</text>
+    <text x="282" y="247" font-size="9.5">|δ| ≥ 0.0001 → <tspan font-family="Menlo, monospace">adjust δ</tspan></text>
+
+    <rect x="530" y="96" width="170" height="164" rx="5" fill="#fff" stroke="#1d2330"/>
+    <text x="542" y="115" font-weight="700">After the writes</text>
+    <text x="542" y="137" font-size="9.5">1. RecordSnapshot(user)</text>
+    <text x="542" y="155" font-size="9.5">2. Redis symbols refresh</text>
+    <text x="542" y="173" font-size="9.5">3. 200 {"assets": […]}</text>
+    <text x="542" y="200" font-size="9.5" fill="#5b6476">A snapshot failure is</text>
+    <text x="542" y="213" font-size="9.5" fill="#5b6476">only logged; the edit</text>
+    <text x="542" y="226" font-size="9.5" fill="#5b6476">is not undone.</text>
+  </g>
+  <g stroke="#1d2330" stroke-width="1.3" fill="none">
+    <path d="M120,66 V92" marker-end="url(#g)"/>
+    <path d="M120,156 V182" marker-end="url(#g)"/>
+    <path d="M220,216 H245 V136 H266" marker-end="url(#g)"/>
+    <path d="M375,176 V192" marker-end="url(#g)"/>
+    <path d="M480,136 H526" marker-end="url(#g)"/>
+    <path d="M480,228 H505 V180 H526" marker-end="url(#g)"/>
+  </g>
+  <text x="20" y="288" font-size="9.5" fill="#5b6476">Each write is its own INSERT into transactions with executed_at = now(); there is no surrounding database transaction.</text>
+</svg>
+<figcaption><b>Figure 3.</b> How <code>Store.UpdateAsset</code> turns a target quantity and cost into transactions for a stock. A request may carry both fields; quantity is applied first.</figcaption>
+</figure>
+
+<table>
+  <tr><th>Class</th><th>Allowed fields</th><th>Rejected (400)</th></tr>
+  <tr><td>stock, stock-bdr, etf, fii, crypto</td><td><code>quantity</code> and/or <code>totalCost</code> (both ≥ 0)</td><td><code>price</code>, <code>averagePrice</code>, <code>liquidate</code>, negatives</td></tr>
+  <tr><td>fixed income</td><td><code>price</code> and/or <code>averagePrice</code>, or <code>liquidate: true</code> alone</td><td><code>quantity</code>, <code>totalCost</code></td></tr>
+</table>
+<table>
+  <tr><th>Status</th><th>Body</th><th>Cause</th></tr>
+  <tr><td>400</td><td><code>invalid request body</code></td><td>JSON does not parse, or the body is over 1 MiB</td></tr>
+  <tr><td>400</td><td><code>symbol and at least one of …</code></td><td>empty symbol or no field to change</td></tr>
+  <tr><td>400</td><td><code>invalid asset update</code></td><td>field not allowed for the class, or a negative value</td></tr>
+  <tr><td>404</td><td><code>unknown user</code> · <code>unknown asset</code></td><td>no such user · stock not currently held</td></tr>
+  <tr><td>500</td><td><code>internal server error</code></td><td>database error (logged as <code>update asset: …</code>)</td></tr>
+</table>
+<div class="note"><strong>The buy price is not sent by the client.</strong> A quantity change is booked at the stock's latest stored close (or the average cost if it has none). To record what was really paid, send <code>totalCost</code> in the same request; the difference becomes an <code>adjust</code> transaction, which also counts as contributed money in growth tracking.</div>
+
+<h2><span class="n">6</span>The same flow in the TUI</h2>
+<p>The TUI uses only the endpoints above. A new user appears in <i>Switch user</i> (from <code>GET /users</code>), and their stock in <i>Holdings</i> (from <code>GET /assets</code>). Pressing <code>enter</code> on a row opens the edit form, which sends the <code>PATCH /assets</code> from §5 on save. Pressing <code>r</code> calls <code>POST /symbols/refresh</code>.</p>
+<figure>
+<div class="term">{{cap:edit}}</div>
+<figcaption><b>Figure 4.</b> The edit form for a stock. <i>Quantity</i> maps to <code>quantity</code> and <i>Invested Value</i> to <code>totalCost</code>. Captured from the real renderer with test data.</figcaption>
+</figure>
+
+<h2><span class="n">7</span>Gaps and a proposed API</h2>
+<ul>
+  <li><b>No user creation.</b> Users exist only through SQL.</li>
+  <li><b>No first purchase through the API.</b> <code>holdingIDs</code> resolves the asset by joining <code>transactions</code>, so a stock with no transaction for that portfolio is <code>unknown asset</code>.</li>
+  <li><b>Selling to zero is one-way.</b> A holding with quantity 0 disappears from <code>GET /assets</code>, and further <code>PATCH</code> calls for it return 404. Buying it back needs SQL.</li>
+  <li><b>No access control.</b> <code>?user=</code> selects any user, and omitting it means the first user.</li>
+</ul>
+<p>A possible shape for closing the first two gaps. This is a <b>proposal, not implemented</b>:</p>
+<table>
+  <tr><th>Endpoint</th><th>Body</th><th>Effect</th></tr>
+  <tr><td><code>POST /users</code></td><td><code>{"email", "profile"}</code></td><td>insert user + default BRL portfolio; 201 with the user, 409 on a duplicate email</td></tr>
+  <tr><td><code>POST /assets?user=</code></td><td><code>{"symbol", "exchange", "type", "quantity", "price", "fee"}</code></td><td>upsert the <code>assets</code> row, insert a <code>buy</code>, record a snapshot, refresh prices; 201 with the assets</td></tr>
+</table>
+
+</body>
+</html>

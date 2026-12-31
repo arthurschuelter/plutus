@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plutus · Growth tracking</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="cover">
+  <div class="kicker">Plutus API · Technical guide 1</div>
+  <h1>Portfolio growth tracking</h1>
+  <div class="meta">How the API records daily snapshots, serves <code>GET /history</code>, and splits growth into new investment and asset growth · as of main <code>ad6b348</code> · 2026-12-31</div>
+</header>
+
+<div class="summary">
+  <p><b>In one paragraph.</b> The API keeps one row per user per day in <code>portfolio_snapshots</code>. Each row holds two numbers: the portfolio's market <b>value</b> and the net money <b>contributed</b> into it. A snapshot is written when the API starts (for every user) and after every successful <code>PATCH /assets</code> (for that user). <code>GET /history?user=&lt;id&gt;</code> returns the rows oldest first. Clients derive growth from two snapshots: <b>new investment</b> is the change in contributed money, and <b>asset growth</b> is the change in value minus the new investment.</p>
+</div>
+
+<h2><span class="n">1</span>Components and data flow</h2>
+<p>Snapshots are computed in the API's store layer (<code>internal/api/store/history.go</code>) from data the API already owns. It reads holdings from <code>transactions</code> and the latest close per asset from <code>asset_prices</code>. Nothing is computed on read: <code>GET /history</code> only returns stored rows.</p>
+
+<figure>
+<svg viewBox="0 0 720 345" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d2330"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7486"/></marker>
+    <marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f6f78"/></marker>
+  </defs>
+  <!-- column labels -->
+  <g font-size="10" font-weight="600" fill="#5b6476" letter-spacing="1.2">
+    <text x="20" y="18">TRIGGERS</text>
+    <text x="250" y="18">API · cmd/api + internal/api</text>
+    <text x="540" y="18">POSTGRESQL</text>
+  </g>
+  <line x1="230" y1="8" x2="230" y2="320" stroke="#dfe3ea"/>
+  <line x1="520" y1="8" x2="520" y2="320" stroke="#dfe3ea"/>
+
+  <!-- triggers -->
+  <g font-size="11">
+    <rect x="20" y="40" width="190" height="50" rx="5" fill="#f5f7fa" stroke="#c9cfd9"/>
+    <text x="32" y="61" font-weight="600">Client reads history</text>
+    <text x="32" y="78" fill="#5b6476" font-size="10">TUI Growth screen, curl, …</text>
+
+    <rect x="20" y="140" width="190" height="50" rx="5" fill="#f5f7fa" stroke="#c9cfd9"/>
+    <text x="32" y="161" font-weight="600">Client edits a holding</text>
+    <text x="32" y="178" fill="#5b6476" font-size="10">TUI Edit asset screen, curl, …</text>
+
+    <rect x="20" y="245" width="190" height="50" rx="5" fill="#f5f7fa" stroke="#c9cfd9"/>
+    <text x="32" y="266" font-weight="600">API process starts</text>
+    <text x="32" y="283" fill="#5b6476" font-size="10">make server</text>
+  </g>
+
+  <!-- api boxes -->
+  <g font-size="11">
+    <rect x="250" y="40" width="250" height="50" rx="5" fill="#fff" stroke="#1d2330"/>
+    <text x="262" y="60" font-weight="600" font-family="Menlo, monospace" font-size="10.5">GET /history?user=&lt;id&gt;</text>
+    <text x="262" y="78" fill="#5b6476" font-size="10">history.Handler → Store.History</text>
+
+    <rect x="250" y="130" width="250" height="70" rx="5" fill="#fff" stroke="#1d2330"/>
+    <text x="262" y="150" font-weight="600" font-family="Menlo, monospace" font-size="10.5">PATCH /assets?user=&lt;id&gt;</text>
+    <text x="262" y="168" fill="#5b6476" font-size="10">assets.EditHandler → Store.UpdateAsset</text>
+    <text x="262" y="186" fill="#1f6f78" font-size="10" font-weight="600">then Store.RecordSnapshot(user, now)</text>
+
+    <rect x="250" y="235" width="250" height="70" rx="5" fill="#fff" stroke="#1d2330"/>
+    <text x="262" y="255" font-weight="600" font-family="Menlo, monospace" font-size="10.5">main.recordSnapshots</text>
+    <text x="262" y="273" fill="#5b6476" font-size="10">after migrations + price fetch</text>
+    <text x="262" y="291" fill="#1f6f78" font-size="10" font-weight="600">RecordSnapshot for every user</text>
+  </g>
+
+  <!-- db -->
+  <g font-size="10.5" font-family="Menlo, monospace">
+    <rect x="540" y="40" width="160" height="50" rx="5" fill="#e3f0f1" stroke="#1f6f78"/>
+    <text x="552" y="61" font-weight="700" fill="#1f6f78">portfolio_snapshots</text>
+    <text x="552" y="78" fill="#5b6476" font-size="9.5">value · contributed</text>
+
+    <rect x="540" y="145" width="160" height="42" rx="5" fill="#f5f7fa" stroke="#c9cfd9"/>
+    <text x="552" y="164" font-weight="700">transactions</text>
+    <text x="552" y="179" fill="#5b6476" font-size="9.5">holdings + cash flows</text>
+
+    <rect x="540" y="245" width="160" height="42" rx="5" fill="#f5f7fa" stroke="#c9cfd9"/>
+    <text x="552" y="264" font-weight="700">asset_prices</text>
+    <text x="552" y="279" fill="#5b6476" font-size="9.5">latest close per asset</text>
+  </g>
+
+  <!-- arrows -->
+  <g stroke-width="1.4" fill="none">
+    <path d="M210,65 H246" stroke="#1d2330" marker-end="url(#a)"/>
+    <path d="M210,165 H246" stroke="#1d2330" marker-end="url(#a)"/>
+    <path d="M210,270 H246" stroke="#1d2330" marker-end="url(#a)"/>
+    <!-- history reads snapshots -->
+    <path d="M536,58 H504" stroke="#6b7486" stroke-dasharray="4 3" marker-end="url(#ag)"/>
+    <!-- RecordSnapshot reads holdings, cash flows and prices -->
+    <path d="M536,166 H504" stroke="#6b7486" stroke-dasharray="4 3" marker-end="url(#ag)"/>
+    <path d="M536,276 H504" stroke="#6b7486" stroke-dasharray="4 3" marker-end="url(#ag)"/>
+    <!-- upserts run up a bus between the API and the database -->
+    <path d="M500,145 H512 V76 H536" stroke="#1f6f78" stroke-width="1.8" marker-end="url(#at)"/>
+    <path d="M500,250 H524 V84 H536" stroke="#1f6f78" stroke-width="1.8" marker-end="url(#at)"/>
+  </g>
+  <g font-size="9.5" fill="#5b6476">
+    <rect x="20" y="333" width="10" height="2" fill="#1f6f78"/><text x="36" y="337">upserts a snapshot</text>
+    <line x1="140" y1="334" x2="152" y2="334" stroke="#6b7486" stroke-dasharray="4 3"/><text x="158" y="337">reads (both writers read transactions and asset_prices)</text>
+  </g>
+</svg>
+<figcaption><b>Figure 1.</b> The three entry points. Two of them write a snapshot (teal), and both run the same <code>Store.RecordSnapshot</code>. The read path never computes anything.</figcaption>
+</figure>
+
+<h2><span class="n">2</span>Storage: <code>portfolio_snapshots</code></h2>
+<p>Created by migration <code>000004_portfolio_snapshots.sql</code>, which <code>api.Migrate</code> applies at startup.</p>
+<pre class="code">CREATE TABLE portfolio_snapshots (
+  user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  snapshot_date  DATE NOT NULL,
+  value          NUMERIC(28,10) NOT NULL,   <span class="c">-- market value that day</span>
+  contributed    NUMERIC(28,10) NOT NULL,   <span class="c">-- net money put in, all time</span>
+  recorded_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, snapshot_date)
+);</pre>
+<ul>
+  <li><b>One row per user per day.</b> The primary key and an <code>ON CONFLICT … DO UPDATE</code> make every write of the same day replace the earlier one, so the row always holds the latest state of that day.</li>
+  <li><b>Date.</b> The calendar day is the API process's local date (year, month, day of <code>time.Now()</code>), stored as a <code>DATE</code>.</li>
+  <li><b>Both columns are cumulative.</b> <code>contributed</code> is the all-time net contribution, not the day's flow. Differences between two rows give the flow over that period.</li>
+  <li><b>Deleting a user</b> cascades to their snapshots.</li>
+</ul>
+
+<h2><span class="n">3</span>How a snapshot is computed</h2>
+<p><code>Store.RecordSnapshot(ctx, userID, now)</code> runs four reads, then one upsert:</p>
+<ol>
+  <li><code>resolveUserID</code> checks the user exists. An empty id means the first user by id, and an unknown id returns <code>ErrUserNotFound</code>.</li>
+  <li><code>Assets</code> folds the user's transactions into current holdings (quantity and cost per asset).</li>
+  <li><code>Symbols</code> returns the latest close per asset from <code>asset_prices</code>.</li>
+  <li><code>cashFlows</code> returns every transaction's type, quantity, price, fee and amount.</li>
+</ol>
+
+<h3>Value — <code>portfolio.TotalValue</code></h3>
+<p>The sum over holdings of <code>Asset.Value</code>, with prices keyed by <code>portfolio.PriceKey</code> (trimmed, upper-case symbol). For each asset, the first rule that applies wins:</p>
+<table>
+  <tr><th>Case</th><th>Value of the holding</th></tr>
+  <tr><td>A quoted price exists for the symbol</td><td><code>price × quantity</code></td></tr>
+  <tr><td>No quote, average cost ≠ 0</td><td><code>averageCost × quantity</code> (valued at cost)</td></tr>
+  <tr><td>Otherwise</td><td><code>totalCost</code></td></tr>
+</table>
+<p>Fixed-income assets (exchange <code>FIXED</code>) are never quoted by brapi.dev. Their price is whatever the user last set with <code>PATCH /assets {"price": …}</code>, which is saved into <code>asset_prices</code>.</p>
+
+<h3>Contributed — <code>netContributions</code></h3>
+<table>
+  <tr><th>Transaction type</th><th>Effect on contributed</th><th>Why</th></tr>
+  <tr><td><code>buy</code></td><td><code>+ quantity × price + fee</code></td><td>money put in</td></tr>
+  <tr><td><code>sell</code></td><td><code>− (|quantity| × price − fee)</code></td><td>proceeds taken out (sells store a negative quantity)</td></tr>
+  <tr><td><code>adjust</code></td><td><code>+ amount</code></td><td>cost-basis correction from an edit</td></tr>
+  <tr><td><code>dividend</code>, <code>fee</code>, <code>split</code></td><td>0</td><td>no money moved in or out</td></tr>
+</table>
+<p>This is a cash-flow measure, not a cost basis. Selling at a profit lowers <code>contributed</code> by the full proceeds, so realized gains show up as asset growth rather than disappearing.</p>
+
+<h2><span class="n">4</span>When snapshots are written</h2>
+<figure>
+<svg viewBox="0 0 720 370" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="10.5">
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d2330"/></marker>
+    <marker id="st" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f6f78"/></marker>
+  </defs>
+  <g font-weight="600" text-anchor="middle">
+    <rect x="30" y="8" width="110" height="26" rx="4" fill="#f5f7fa" stroke="#c9cfd9"/><text x="85" y="25">Client</text>
+    <rect x="215" y="8" width="130" height="26" rx="4" fill="#f5f7fa" stroke="#c9cfd9"/><text x="280" y="25">EditHandler</text>
+    <rect x="400" y="8" width="120" height="26" rx="4" fill="#f5f7fa" stroke="#c9cfd9"/><text x="460" y="25">Store</text>
+    <rect x="575" y="8" width="120" height="26" rx="4" fill="#f5f7fa" stroke="#c9cfd9"/><text x="635" y="25">PostgreSQL</text>
+  </g>
+  <g stroke="#c9cfd9" stroke-dasharray="3 3">
+    <line x1="85" y1="34" x2="85" y2="360"/><line x1="280" y1="34" x2="280" y2="360"/>
+    <line x1="460" y1="34" x2="460" y2="360"/><line x1="635" y1="34" x2="635" y2="360"/>
+  </g>
+  <g stroke="#1d2330" stroke-width="1.3" fill="none">
+    <path d="M85,60 H276" marker-end="url(#s)"/>
+    <path d="M280,95 H456" marker-end="url(#s)"/>
+    <path d="M460,120 H631" marker-end="url(#s)"/>
+    <path d="M280,170 H456" stroke="#1f6f78" stroke-width="1.8" marker-end="url(#st)"/>
+    <path d="M460,195 H631" marker-end="url(#s)"/>
+    <path d="M460,225 H631" stroke="#1f6f78" stroke-width="1.8" marker-end="url(#st)"/>
+    <path d="M280,262 h40 v18 h-36" marker-end="url(#s)"/>
+    <path d="M276,315 H89" stroke-dasharray="5 3" marker-end="url(#s)"/>
+  </g>
+  <g>
+    <text x="95" y="54" font-family="Menlo, monospace" font-size="9.5">PATCH /assets?user=7  {"symbol":"PETR4","quantity":150}</text>
+    <text x="290" y="89">UpdateAsset → validate, find holding</text>
+    <text x="470" y="114" font-size="9.5">INSERT transactions (buy|sell|adjust)</text>
+    <text x="290" y="150" fill="#b4572e" font-size="9.5">error → 400 / 404 / 500, no snapshot</text>
+    <text x="290" y="164" fill="#1f6f78" font-weight="600">RecordSnapshot(user, time.Now())</text>
+    <text x="470" y="189" font-size="9.5">SELECT holdings, prices, cash flows</text>
+    <text x="470" y="219" fill="#1f6f78" font-weight="600" font-size="9.5">UPSERT portfolio_snapshots (7, today)</text>
+    <text x="470" y="245" fill="#5b6476" font-size="9.5">failure is only logged; the edit stands</text>
+    <text x="328" y="275">afterEdit: symbols.Refresh (Redis)</text>
+    <text x="95" y="309" font-family="Menlo, monospace" font-size="9.5">200 {"assets":[…]}</text>
+    <text x="95" y="340" fill="#5b6476" font-size="9.5">The client should then re-read GET /history; the TUI does this on its own.</text>
+  </g>
+</svg>
+<figcaption><b>Figure 2.</b> A successful edit writes a snapshot before the response is sent. Startup runs the same <code>RecordSnapshot</code> for every user, after migrations, the brapi.dev price fetch and the Redis cache reset.</figcaption>
+</figure>
+
+<table>
+  <tr><th>Trigger</th><th>Users</th><th>Where</th><th>On failure</th></tr>
+  <tr><td>API startup</td><td>all (<code>Store.Users</code>)</td><td><code>cmd/api/main.go · recordSnapshots</code></td><td>logged per user; startup continues</td></tr>
+  <tr><td>Successful <code>PATCH /assets</code></td><td>the edited user</td><td><code>handlers/assets/edit.go</code></td><td>logged; the edit still returns 200</td></tr>
+  <tr><td><code>POST /symbols/refresh</code>, <code>make refresh</code></td><td colspan="3">does <b>not</b> write a snapshot. New prices reach history at the next startup or edit.</td></tr>
+</table>
+<div class="note"><strong>No daily job.</strong> If the API is not started and nothing is edited on a given day, that day has no row. Clients should carry the previous row forward, as the TUI does. A daily fetch-and-snapshot job is listed in <code>todo.md</code>.</div>
+
+<h2 class="pagebreak"><span class="n">5</span>API reference: <code>GET /history</code></h2>
+<table>
+  <tr><th>Item</th><th>Value</th></tr>
+  <tr><td>Method · path</td><td><code>GET /history</code></td></tr>
+  <tr><td>Query</td><td><code>user</code> — numeric user id from <code>GET /users</code>. Optional: when omitted, the first user by id.</td></tr>
+  <tr><td>Handler</td><td><code>internal/api/handlers/history/handler.go</code> → <code>Store.History</code></td></tr>
+  <tr><td>Order</td><td>by <code>snapshot_date</code>, oldest first</td></tr>
+  <tr><td>Auth</td><td>none. Any caller can read any user by id (open item in <code>todo.md</code>, “Privacy”).</td></tr>
+</table>
+<pre class="code">$ curl -s 'http://localhost:8080/history?user=7'
+{
+  "history": [
+    { "date": "2026-11-01", "value": 4000, "contributed": 4000 },
+    { "date": "2026-11-15", "value": 4200, "contributed": 4000 },
+    { "date": "2026-12-02", "value": 6150, "contributed": 6050 },
+    { "date": "2026-12-20", "value": 6600, "contributed": 6050 }
+  ]
+}</pre>
+<table>
+  <tr><th>Status</th><th>When</th><th>Body</th></tr>
+  <tr><td>200</td><td>user exists (even with no rows)</td><td><code>{"history": []}</code> when empty, never <code>null</code></td></tr>
+  <tr><td>404</td><td>id is not numeric or no such user</td><td><code>unknown user</code> (plain text)</td></tr>
+  <tr><td>500</td><td>database error (logged as <code>query history: …</code>)</td><td><code>internal server error</code></td></tr>
+</table>
+<p>Field types: <code>date</code> is <code>YYYY-MM-DD</code> (<code>portfolio.HistoryDateLayout</code>), and <code>value</code> and <code>contributed</code> are JSON numbers in the portfolio currency (BRL).</p>
+
+<h2><span class="n">6</span>Deriving growth from history</h2>
+<p>The API returns raw points; the split is computed by the client. For a period from a base point <i>b</i> to the latest point <i>e</i>:</p>
+<pre class="code">change in value  = e.value       − b.value
+new investment   = e.contributed − b.contributed
+asset growth     = change in value − new investment
+growth %         = asset growth / (b.value + new investment)     <span class="c">-- only when the denominator &gt; 0</span></pre>
+<p>The base for a range is the last point on or before the range start, or the first point when history is shorter than the range. For “all time” the base is an empty portfolio (all zeros).</p>
+
+<figure>
+<svg viewBox="0 0 720 290" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="10">
+  <!-- plot area x: 70..570 (50 days, 10px/day), y: 30 (7000) .. 230 (0) -->
+  <g stroke="#eef0f4">
+    <line x1="70" y1="230" x2="570" y2="230" stroke="#1d2330"/>
+    <line x1="70" y1="172.9" x2="570" y2="172.9"/><line x1="70" y1="115.7" x2="570" y2="115.7"/><line x1="70" y1="58.6" x2="570" y2="58.6"/>
+  </g>
+  <g fill="#6b7486" text-anchor="end" font-family="Menlo, monospace" font-size="9">
+    <text x="62" y="233">0</text><text x="62" y="176">2,000</text><text x="62" y="119">4,000</text><text x="62" y="62">6,000</text>
+  </g>
+  <!-- 1M window shading: from Nov 20 (day 19) to Dec 20 (day 49) -->
+  <rect x="260" y="30" width="300" height="200" fill="#f5f7fa"/>
+  <text x="265" y="44" fill="#5b6476" font-size="9.5">1M window (today = 2026-12-20)</text>
+  <!-- contributed (step) -->
+  <path d="M70,115.7 H380 V57.1 H570" fill="none" stroke="#6b7486" stroke-width="2"/>
+  <!-- value (step) -->
+  <path d="M70,115.7 H210 V110 H380 V54.3 H560 V41.4 H570" fill="none" stroke="#1f6f78" stroke-width="2.4"/>
+  <!-- points -->
+  <g fill="#1f6f78"><circle cx="70" cy="115.7" r="3"/><circle cx="210" cy="110" r="3"/><circle cx="380" cy="54.3" r="3"/><circle cx="560" cy="41.4" r="3"/></g>
+  <!-- 1M base marker -->
+  <circle cx="210" cy="110" r="6" fill="none" stroke="#b4572e" stroke-width="1.5"/>
+  <text x="150" y="84" fill="#b4572e" font-size="9.5">1M base: last point</text>
+  <text x="150" y="96" fill="#b4572e" font-size="9.5">on or before 11-20</text>
+  <!-- decomposition brackets at right -->
+  <g stroke="#1d2330" stroke-width="1" fill="none">
+    <path d="M582,230 h6 V57.1 h-6"/>
+    <path d="M582,57.1 h6 V41.4 h-6" stroke="#1f6f78"/>
+  </g>
+  <text x="594" y="140">new investment</text>
+  <text x="594" y="153" font-family="Menlo, monospace" font-size="9.5">R$ 6,050</text>
+  <text x="594" y="40" fill="#1f6f78" font-weight="600">asset growth</text>
+  <text x="594" y="53" fill="#1f6f78" font-family="Menlo, monospace" font-size="9.5">R$ 550</text>
+  <!-- x labels -->
+  <g fill="#5b6476" font-family="Menlo, monospace" font-size="9" text-anchor="middle">
+    <text x="70" y="246">11-01</text><text x="210" y="246">11-15</text><text x="380" y="246">12-02</text><text x="560" y="246">12-20</text>
+  </g>
+  <g font-size="9.5" fill="#1d2330">
+    <text x="84" y="262">buy 100 PETR4 @ 40</text>
+    <text x="220" y="262">price → 42</text>
+    <text x="384" y="262">buy 50 @ 41, price 41</text>
+    <text x="560" y="262" text-anchor="end">price → 44</text>
+  </g>
+  <g font-size="9.5" fill="#5b6476">
+    <rect x="70" y="276" width="14" height="3" fill="#1f6f78"/><text x="90" y="280">value</text>
+    <rect x="140" y="276" width="14" height="3" fill="#6b7486"/><text x="160" y="280">contributed</text>
+    <text x="250" y="280">Days without a snapshot carry the previous row forward.</text>
+  </g>
+</svg>
+<figcaption><b>Figure 3.</b> A worked example with four snapshots. Over all time, the R$ 6,600 value is R$ 6,050 of money put in plus R$ 550 earned by the assets.</figcaption>
+</figure>
+
+<table>
+  <tr><th>Range</th><th>Base point</th><th class="num">Change in value</th><th class="num">New investment</th><th class="num">Asset growth</th><th class="num">Growth %</th></tr>
+  <tr><td>All</td><td>empty portfolio</td><td class="num">+6,600</td><td class="num">+6,050</td><td class="num">+550</td><td class="num">550 / 6,050 = +9.09%</td></tr>
+  <tr><td>1M</td><td>2026-11-15 (4,200 / 4,000)</td><td class="num">+2,400</td><td class="num">+2,050</td><td class="num">+350</td><td class="num">350 / 6,250 = +5.60%</td></tr>
+</table>
+<p class="src">These are the same numbers the TUI prints for this history (Figure 4); its tests pin this behavior in <code>growth_test.go</code> and <code>growth_screen_test.go</code>.</p>
+
+<h2><span class="n">7</span>Client side: the TUI Growth screen</h2>
+<p>The TUI is a thin client of the endpoint above (<code>internal/tui/growth*.go</code>):</p>
+<ul>
+  <li><b>Fetch.</b> Opening <i>Growth</i> from the menu calls <code>GET /history?user=&lt;active user&gt;</code>. A response for a different user than the active one is ignored. After a successful edit, the screen fetches again.</li>
+  <li><b>Summary.</b> The formulas in §6, for the selected range: <b>1M · 6M · 1Y · All</b>. Use <code>←/h</code> and <code>→/l/tab</code> to switch ranges, <code>r</code> to reload, and <code>esc</code> to go back.</li>
+  <li><b>Chart.</b> A braille plot of value (accent) over contributed (muted). The series is resampled to two dots per terminal column, carrying the last point forward. It needs at least two points; with none, the screen says history starts today.</li>
+</ul>
+<figure>
+<div class="term">{{cap:growth_all}}</div>
+<figcaption><b>Figure 4.</b> The Growth screen rendering the history from §5 (All range), captured from the real renderer at 100×22. The upper line is value and the lower is contributed. The figure is drawn from the captured text, so both lines share one color here; the TUI shows value in the accent color.</figcaption>
+</figure>
+
+<h2><span class="n">8</span>Known limits</h2>
+<ul>
+  <li>No history before the feature shipped. Snapshots start on the first startup that ran migration 000004, with no backfill from old transactions.</li>
+  <li>No row on days without a startup or edit (see the note in §4), and a price refresh alone does not update today's row.</li>
+  <li>Dividends do not count as asset growth yet; they move no contributed money and are not added to value.</li>
+  <li>Growth % is simple return on (base value + new money); it is not time-weighted.</li>
+  <li><code>GET /history</code> has no auth and no date filter; it always returns the full series.</li>
+</ul>
+
+</body>
+</html>
