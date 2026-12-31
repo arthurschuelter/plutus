@@ -1,11 +1,11 @@
-╭─ Plutus ─────────╮╭─ Edit asset › PETR4 ─────────────────────────────────────────────────────────╮
-│                  ││ PETR4  STK                                                                   │
-│ › Holdings       ││ Current quantity: 10                                                         │
-│   Allocation     ││                                                                              │
-│   Growth         ││ › Quantity: 10                                                               │
-│   Switch profile ││   Invested Value (R$): 100.00                                                │
-│   Switch user    ││                                                                              │
-│   Quit           ││                                                                              │
+╭─ Plutus ─────────╮╭─ Add asset ──────────────────────────────────────────────────────────────────╮
+│                  ││ › Asset:                                                                     │
+│ › Holdings       ││   › BBAS3                 STK   R$ 14.82      held 15                        │
+│   Allocation     ││     PETR4                 STK   R$ 41.80      held 10                        │
+│   Growth         ││     Tesouro Selic 2029    TRS   R$ 1,000.00   held 1                         │
+│   Switch profile ││                                                                              │
+│   Switch user    ││   Quantity:                                                                  │
+│   Quit           ││   Total paid (R$):                                                           │
 │                  ││                                                                              │
 │                  ││                                                                              │
 │                  ││                                                                              │
@@ -16,7 +16,7 @@
 │                  ││                                                                              │
 │                  ││                                                                              │
 │                  ││                                                                              │
-│ Ana              ││                                                                              │
+│ new.user@exampl… ││                                                                              │
 │ Balanced         ││                                                                              │
 ╰──────────────────╯╰──────────────────────────────────────────────────────────────────────────────╯
- tab switch  ↑/+ increase  ↓/- decrease  enter save  esc back
+ tab next field  ↑/↓ pick  enter pick  esc back

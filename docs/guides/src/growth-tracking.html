@@ -10,11 +10,11 @@
 <header class="cover">
   <div class="kicker">Plutus API · Technical guide 1</div>
   <h1>Portfolio growth tracking</h1>
-  <div class="meta">How the API records daily snapshots, serves <code>GET /history</code>, and splits growth into new investment and asset growth · as of main <code>ad6b348</code> · 2026-12-31</div>
+  <div class="meta">How the API records daily snapshots, serves <code>GET /history</code>, and splits growth into new investment and asset growth · as of main <code>f704406</code> · 2026-12-31</div>
 </header>
 
 <div class="summary">
-  <p><b>In one paragraph.</b> The API keeps one row per user per day in <code>portfolio_snapshots</code>. Each row holds two numbers: the portfolio's market <b>value</b> and the net money <b>contributed</b> into it. A snapshot is written when the API starts (for every user) and after every successful <code>PATCH /assets</code> (for that user). <code>GET /history?user=&lt;id&gt;</code> returns the rows oldest first. Clients derive growth from two snapshots: <b>new investment</b> is the change in contributed money, and <b>asset growth</b> is the change in value minus the new investment.</p>
+  <p><b>In one paragraph.</b> The API keeps one row per user per day in <code>portfolio_snapshots</code>. Each row holds two numbers: the portfolio's market <b>value</b> and the net money <b>contributed</b> into it. A snapshot is written when the API starts (for every user) and after every successful purchase (<code>POST /assets</code>) or edit (<code>PATCH /assets</code>) for that user. <code>GET /history?user=&lt;id&gt;</code> returns the rows oldest first. Clients derive growth from two snapshots: <b>new investment</b> is the change in contributed money, and <b>asset growth</b> is the change in value minus the new investment.</p>
 </div>
 
 <h2><span class="n">1</span>Components and data flow</h2>
@@ -102,7 +102,7 @@
     <line x1="140" y1="334" x2="152" y2="334" stroke="#6b7486" stroke-dasharray="4 3"/><text x="158" y="337">reads (both writers read transactions and asset_prices)</text>
   </g>
 </svg>
-<figcaption><b>Figure 1.</b> The three entry points. Two of them write a snapshot (teal), and both run the same <code>Store.RecordSnapshot</code>. The read path never computes anything.</figcaption>
+<figcaption><b>Figure 1.</b> The three entry points; a purchase through <code>POST /assets</code> follows the edit path. Two of them write a snapshot (teal), and both run the same <code>Store.RecordSnapshot</code>. The read path never computes anything.</figcaption>
 </figure>
 
 <h2><span class="n">2</span>Storage: <code>portfolio_snapshots</code></h2>
@@ -192,16 +192,17 @@
     <text x="95" y="340" fill="#5b6476" font-size="9.5">The client should then re-read GET /history; the TUI does this on its own.</text>
   </g>
 </svg>
-<figcaption><b>Figure 2.</b> A successful edit writes a snapshot before the response is sent. Startup runs the same <code>RecordSnapshot</code> for every user, after migrations, the brapi.dev price fetch and the Redis cache reset.</figcaption>
+<figcaption><b>Figure 2.</b> A successful edit writes a snapshot before the response is sent. A purchase (<code>POST /assets</code>, guide 2) does the same, after fetching the new asset's price. Startup runs the same <code>RecordSnapshot</code> for every user, after migrations, the brapi.dev price fetch and the Redis cache reset.</figcaption>
 </figure>
 
 <table>
   <tr><th>Trigger</th><th>Users</th><th>Where</th><th>On failure</th></tr>
   <tr><td>API startup</td><td>all (<code>Store.Users</code>)</td><td><code>cmd/api/main.go · recordSnapshots</code></td><td>logged per user; startup continues</td></tr>
   <tr><td>Successful <code>PATCH /assets</code></td><td>the edited user</td><td><code>handlers/assets/edit.go</code></td><td>logged; the edit still returns 200</td></tr>
+  <tr><td>Successful <code>POST /assets</code></td><td>the buying user</td><td><code>handlers/assets/add.go</code>, after the new asset's price is fetched</td><td>logged; the purchase still returns 201</td></tr>
   <tr><td><code>POST /symbols/refresh</code>, <code>make refresh</code></td><td colspan="3">does <b>not</b> write a snapshot. New prices reach history at the next startup or edit.</td></tr>
 </table>
-<div class="note"><strong>No daily job.</strong> If the API is not started and nothing is edited on a given day, that day has no row. Clients should carry the previous row forward, as the TUI does. A daily fetch-and-snapshot job is listed in <code>todo.md</code>.</div>
+<div class="note"><strong>No daily job.</strong> If the API is not started and nothing is bought or edited on a given day, that day has no row. Clients should carry the previous row forward, as the TUI does. A daily fetch-and-snapshot job is listed in <code>todo.md</code>.</div>
 
 <h2 class="pagebreak"><span class="n">5</span>API reference: <code>GET /history</code></h2>
 <table>
@@ -298,7 +299,7 @@ growth %         = asset growth / (b.value + new investment)     <span class="c"
 <h2><span class="n">7</span>Client side: the TUI Growth screen</h2>
 <p>The TUI is a thin client of the endpoint above (<code>internal/tui/growth*.go</code>):</p>
 <ul>
-  <li><b>Fetch.</b> Opening <i>Growth</i> from the menu calls <code>GET /history?user=&lt;active user&gt;</code>. A response for a different user than the active one is ignored. After a successful edit, the screen fetches again.</li>
+  <li><b>Fetch.</b> Opening <i>Growth</i> from the menu calls <code>GET /history?user=&lt;active user&gt;</code>. A response for a different user than the active one is ignored. After a successful edit or purchase, the screen fetches again.</li>
   <li><b>Summary.</b> The formulas in §6, for the selected range: <b>1M · 6M · 1Y · All</b>. Use <code>←/h</code> and <code>→/l/tab</code> to switch ranges, <code>r</code> to reload, and <code>esc</code> to go back.</li>
   <li><b>Chart.</b> A braille plot of value (accent) over contributed (muted). The series is resampled to two dots per terminal column, carrying the last point forward. It needs at least two points; with none, the screen says history starts today.</li>
 </ul>
@@ -310,7 +311,7 @@ growth %         = asset growth / (b.value + new investment)     <span class="c"
 <h2><span class="n">8</span>Known limits</h2>
 <ul>
   <li>No history before the feature shipped. Snapshots start on the first startup that ran migration 000004, with no backfill from old transactions.</li>
-  <li>No row on days without a startup or edit (see the note in §4), and a price refresh alone does not update today's row.</li>
+  <li>No row on days without a startup, purchase or edit (see the note in §4), and a price refresh alone does not update today's row.</li>
   <li>Dividends do not count as asset growth yet; they move no contributed money and are not added to value.</li>
   <li>Growth % is simple return on (base value + new money); it is not time-weighted.</li>
   <li><code>GET /history</code> has no auth and no date filter; it always returns the full series.</li>
