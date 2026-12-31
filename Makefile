@@ -28,7 +28,7 @@ test:
 	go test ./...
 
 db-up:
-	docker compose up -d db
+	docker compose up -d db redis
 
 db-down:
 	docker compose down
