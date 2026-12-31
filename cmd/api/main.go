@@ -103,8 +103,17 @@ func logPriceUpdate(ctx context.Context, st *store.Store) {
 		log.Println("asset prices never updated: no prices stored")
 	default:
 		log.Printf("asset prices last updated %s (%d assets, %s)",
-			update.Date.Format("2006-01-02"), update.Assets, priceAge(update.Date, time.Now()))
+			updatedAt(update), update.Assets, priceAge(update.Date, time.Now()))
 	}
+}
+
+// updatedAt formats when prices were last updated: the fetch time in local
+// time when known, else just the price date.
+func updatedAt(update store.PriceUpdate) string {
+	if update.FetchedAt.IsZero() {
+		return update.Date.Format("2006-01-02")
+	}
+	return update.FetchedAt.Local().Format("2006-01-02 15:04")
 }
 
 // priceAge describes how many whole days separate date from now.

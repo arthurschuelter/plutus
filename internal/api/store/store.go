@@ -202,24 +202,31 @@ func (s *Store) resolveUserID(ctx context.Context, userID string) (int64, error)
 type PriceUpdate struct {
 	Date   time.Time
 	Assets int
+	// FetchedAt is when that day's newest price came from the quote
+	// provider; zero when none of them did (prices set by hand or seeded).
+	FetchedAt time.Time
 }
 
-// LatestPriceUpdate reports the newest price date and how many assets have a
-// price on that date. ok is false when no prices are stored yet.
+// LatestPriceUpdate reports the newest price date, how many assets have a
+// price on that date, and when the newest of them was fetched. ok is false
+// when no prices are stored yet.
 func (s *Store) LatestPriceUpdate(ctx context.Context) (update PriceUpdate, ok bool, err error) {
-	var date sql.NullTime
+	var date, fetchedAt sql.NullTime
 	if err := s.db.QueryRowContext(ctx, `
-		SELECT price_date, COUNT(*)
+		SELECT price_date, COUNT(*), MAX(fetched_at)
 		FROM asset_prices
 		WHERE price_date = (SELECT MAX(price_date) FROM asset_prices)
 		GROUP BY price_date`,
-	).Scan(&date, &update.Assets); err != nil {
+	).Scan(&date, &update.Assets, &fetchedAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return PriceUpdate{}, false, nil
 		}
 		return PriceUpdate{}, false, fmt.Errorf("query latest price update: %w", err)
 	}
 	update.Date = date.Time
+	if fetchedAt.Valid {
+		update.FetchedAt = fetchedAt.Time
+	}
 	return update, date.Valid, nil
 }
 
