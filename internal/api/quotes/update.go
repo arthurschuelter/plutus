@@ -1,0 +1,87 @@
+package quotes
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/arthurschuelter/plutus/internal/api/cache"
+)
+
+// Provider fetches market quotes for symbols.
+type Provider interface {
+	Fetch(ctx context.Context, symbols []string) ([]cache.Symbol, error)
+}
+
+// Store lists the symbols that have market quotes and saves their prices.
+type Store interface {
+	QuotedSymbols(ctx context.Context) ([]string, error)
+	SavePrices(ctx context.Context, date time.Time, quotes []cache.Symbol) error
+}
+
+// Update fetches current quotes for every quoted symbol and stores them as
+// now's price. It saves whatever was fetched and returns how many prices
+// were stored; err also reports the symbols that failed.
+func Update(ctx context.Context, store Store, provider Provider, now time.Time) (int, error) {
+	symbols, err := store.QuotedSymbols(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("list quoted symbols: %w", err)
+	}
+	if len(symbols) == 0 {
+		return 0, nil
+	}
+	quotes, fetchErr := provider.Fetch(ctx, symbols)
+	if len(quotes) > 0 {
+		date := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+		if err := store.SavePrices(ctx, date, quotes); err != nil {
+			return 0, errors.Join(fmt.Errorf("save prices: %w", err), fetchErr)
+		}
+	}
+	if fetchErr != nil {
+		return len(quotes), fmt.Errorf("fetch quotes (%d of %d failed): %w", len(symbols)-len(quotes), len(symbols), fetchErr)
+	}
+	return len(quotes), nil
+}
+
+// CacheRefresher reloads cached quotes from the database.
+type CacheRefresher interface {
+	Refresh(ctx context.Context) ([]cache.Symbol, error)
+}
+
+// Refresher fetches fresh market prices, then reloads the quote cache. When
+// no provider is configured or the fetch fails, it still refreshes the cache
+// from the prices already stored.
+type Refresher struct {
+	store    Store
+	provider Provider
+	cache    CacheRefresher
+	now      func() time.Time
+}
+
+// NewRefresher builds a Refresher. provider may be nil.
+func NewRefresher(store Store, provider Provider, cache CacheRefresher) *Refresher {
+	return &Refresher{store: store, provider: provider, cache: cache, now: time.Now}
+}
+
+// Refresh updates prices from the provider and returns the refreshed quotes.
+func (r *Refresher) Refresh(ctx context.Context) ([]cache.Symbol, error) {
+	r.FetchPrices(ctx)
+	return r.cache.Refresh(ctx)
+}
+
+// FetchPrices updates stored prices from the provider and logs the outcome.
+// A failure never stops the caller; the last stored prices stay in use.
+func (r *Refresher) FetchPrices(ctx context.Context) {
+	if r.provider == nil {
+		log.Println("asset prices not fetched: API_TOKEN is not set")
+		return
+	}
+	n, err := Update(ctx, r.store, r.provider, r.now())
+	if err != nil {
+		log.Printf("asset prices fetched for %d assets, with errors: %v", n, err)
+		return
+	}
+	log.Printf("asset prices fetched for %d assets", n)
+}

@@ -23,17 +23,18 @@ type Store interface {
 	History(ctx context.Context, userID string) ([]portfolio.HistoryPoint, error)
 }
 
-// Symbols serves symbol prices and can force them to reload past any cache.
+// Symbols serves symbol prices and can reload them past the quote cache.
 type Symbols interface {
 	symbolshandler.Store
 	symbolshandler.Refresher
 }
 
-// NewHandler builds the HTTP router for the API.
-func NewHandler(store Store, symbols Symbols) http.Handler {
+// NewHandler builds the HTTP router for the API. symbols serves cached quotes;
+// prices fetches fresh market prices for POST /symbols/refresh.
+func NewHandler(store Store, symbols Symbols, prices symbolshandler.Refresher) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /symbols", symbolshandler.New(symbols))
-	mux.Handle("POST /symbols/refresh", symbolshandler.NewRefresh(symbols))
+	mux.Handle("POST /symbols/refresh", symbolshandler.NewRefresh(prices))
 	mux.Handle("GET /assets", assetshandler.New(store))
 	mux.Handle("PATCH /assets", assetshandler.NewEdit(store).AfterEdit(func(ctx context.Context) {
 		// An edit can save a new price; refresh so the cache does not hide it.

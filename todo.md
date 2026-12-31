@@ -8,8 +8,7 @@
 - [ ] Add and remove assets from the TUI/API, not just edit existing holdings
 - [ ] Transaction history: `GET /transactions?user=<id>` and a TUI screen showing buy/sell/adjust entries
 - [ ] Validation and error UX: consistent API error payloads/status codes, inline TUI validation, clear server error messages
-- [ ] Price and symbol refresh: graceful fallback when the price provider fails (manual `r` refresh and cache refresh after edits are done)
-- [ ] Fetch quotes from a price provider into PostgreSQL and Redis (startup and daily), since prices now only change through asset edits
+- [ ] Fetch brapi.dev prices once a day while the API keeps running (today: on start, `make refresh` and TUI `r`)
 
 ## Later / Ideas
 - [ ] Rebalancing suggestions: show how much to buy/sell per asset to match profile targets

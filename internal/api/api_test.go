@@ -87,7 +87,7 @@ func TestRoutes(t *testing.T) {
 			"1": {{Symbol: "PETR4", Quantity: 10, Class: portfolio.ClassStock}},
 		},
 	}
-	mux := NewHandler(store, store)
+	mux := NewHandler(store, store, store)
 
 	for _, tc := range []struct {
 		path string

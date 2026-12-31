@@ -137,10 +137,11 @@ func fetchHistory(baseURL, userID string) tea.Cmd {
 	}
 }
 
-// refreshSymbols asks the API to reload quotes past its cache and returns them.
+// refreshSymbols asks the API to fetch fresh market prices and returns them.
+// The API fetches every quote first, so it gets a longer timeout.
 func refreshSymbols(baseURL string) tea.Cmd {
 	return func() tea.Msg {
-		client := &http.Client{Timeout: 10 * time.Second}
+		client := &http.Client{Timeout: 30 * time.Second}
 		resp, err := client.Post(endpoint(baseURL, "/symbols/refresh"), "application/json", nil)
 		if err != nil {
 			return symbolsMsg{err: fmt.Errorf("refresh symbols: %w", err)}

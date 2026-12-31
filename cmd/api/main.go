@@ -11,6 +11,7 @@ import (
 
 	"github.com/arthurschuelter/plutus/internal/api"
 	"github.com/arthurschuelter/plutus/internal/api/cache"
+	"github.com/arthurschuelter/plutus/internal/api/quotes"
 	"github.com/arthurschuelter/plutus/internal/api/store"
 	"github.com/joho/godotenv"
 )
@@ -19,6 +20,7 @@ const (
 	listenAddr         = ":8080"
 	defaultDatabaseURL = "postgres://plutus:plutus@localhost:5432/plutus?sslmode=disable"
 	defaultRedisAddr   = "localhost:6379"
+	priceFetchTimeout  = time.Minute
 )
 
 func main() {
@@ -47,16 +49,32 @@ func main() {
 	quoteCache := connectRedis(ctx, *redisAddr)
 	defer closeRedis(quoteCache)
 
+	symbols := cache.NewCachedSymbols(st, quoteCache)
+	prices := quotes.NewRefresher(st, quoteProvider(), symbols)
+
+	fetchCtx, cancelFetch := context.WithTimeout(context.Background(), priceFetchTimeout)
+	prices.FetchPrices(fetchCtx)
+	cancelFetch()
+
 	logPriceUpdate(ctx, st)
 	refreshQuoteCache(ctx, quoteCache)
 	recordSnapshots(ctx, st)
 
-	symbols := cache.NewCachedSymbols(st, quoteCache)
-	server := api.NewServer(*addr, api.NewHandler(st, symbols))
+	server := api.NewServer(*addr, api.NewHandler(st, symbols, prices))
 	log.Printf("listening on %s", server.Addr)
 	if err := api.Serve(server); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// quoteProvider returns the brapi.dev client when API_TOKEN is set. Without a
+// token the API runs on the prices already stored.
+func quoteProvider() quotes.Provider {
+	token := strings.TrimSpace(os.Getenv("API_TOKEN"))
+	if token == "" {
+		return nil
+	}
+	return quotes.NewBrapi(token)
 }
 
 func connectRedis(ctx context.Context, addr string) cache.RedisCache {
