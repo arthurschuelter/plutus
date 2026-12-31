@@ -29,6 +29,8 @@ type apiStub struct {
 	failProfileUpdate bool
 	holdings          []portfolio.Asset
 	prices            map[string]float64
+	history           []portfolio.HistoryPoint
+	historyUsers      []string
 }
 
 func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
@@ -123,6 +125,11 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(assetsResponse{Assets: stub.holdings})
 	})
+	mux.HandleFunc("GET /history", func(w http.ResponseWriter, r *http.Request) {
+		stub.historyUsers = append(stub.historyUsers, r.URL.Query().Get("user"))
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(historyResponse{History: append([]portfolio.HistoryPoint{}, stub.history...)})
+	})
 	mux.HandleFunc("GET /symbols", func(w http.ResponseWriter, r *http.Request) {
 		stub.symbols++
 		symbols := make([]cache.Symbol, 0, len(stub.prices))
@@ -136,37 +143,6 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv, stub
-}
-
-func keyRune(r rune) tea.KeyMsg {
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}}
-}
-
-// runCmd executes a command tree and feeds every resulting message back into
-// the model, mimicking the Bubble Tea runtime.
-func runCmd(t *testing.T, model tea.Model, cmd tea.Cmd) tea.Model {
-	t.Helper()
-	if cmd == nil {
-		return model
-	}
-	msg := cmd()
-	if msg == nil {
-		return model
-	}
-	if batch, ok := msg.(tea.BatchMsg); ok {
-		for _, c := range batch {
-			model = runCmd(t, model, c)
-		}
-		return model
-	}
-	next, nextCmd := model.Update(msg)
-	return runCmd(t, next, nextCmd)
-}
-
-func press(t *testing.T, model tea.Model, msg tea.Msg) tea.Model {
-	t.Helper()
-	next, cmd := model.Update(msg)
-	return runCmd(t, next, cmd)
 }
 
 func newTestModel(t *testing.T) (tea.Model, *apiStub) {
@@ -509,7 +485,8 @@ func TestProfileSelectionAndSwitch(t *testing.T) {
 		t.Fatalf("expected balanced profile by default:\n%s", got)
 	}
 
-	// Menu -> switch profile.
+	// Menu -> switch profile (past Holdings, Allocation and Growth).
+	model = press(t, model, keyRune('j'))
 	model = press(t, model, keyRune('j'))
 	model = press(t, model, keyRune('j'))
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
@@ -550,7 +527,8 @@ func TestUserSelectionAndSwitch(t *testing.T) {
 		t.Fatalf("expected Arthur's balanced profile on menu:\n%s", got)
 	}
 
-	// Menu -> switch user (third menu row).
+	// Menu -> switch user (fifth menu row).
+	model = press(t, model, keyRune('j'))
 	model = press(t, model, keyRune('j'))
 	model = press(t, model, keyRune('j'))
 	model = press(t, model, keyRune('j'))
@@ -576,7 +554,8 @@ func TestUserSelectionAndSwitch(t *testing.T) {
 	}
 
 	// Luiza has no assets: allocation screen should be empty.
-	// Menu cursor stayed on "Switch user" (row 3), so move up to Allocation.
+	// Menu cursor stayed on "Switch user" (row 5), so move up to Allocation.
+	model = press(t, model, keyRune('k'))
 	model = press(t, model, keyRune('k'))
 	model = press(t, model, keyRune('k'))
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
@@ -588,6 +567,7 @@ func TestUserSelectionAndSwitch(t *testing.T) {
 func TestProfileUpdateFailureKeepsProfile(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 
+	model = press(t, model, keyRune('j'))
 	model = press(t, model, keyRune('j'))
 	model = press(t, model, keyRune('j'))
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // profile screen

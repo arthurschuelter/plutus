@@ -24,6 +24,7 @@ func mainMenuOptions(tr *i18n.Translator) []menuOption {
 	return []menuOption{
 		{tr.T(i18n.StocksName), screenStocks, opens(screenStocks)},
 		{tr.T(i18n.AllocationName), screenAllocation, opens(screenAllocation)},
+		{tr.T(i18n.GrowthName), screenGrowth, opens(screenGrowth)},
 		{tr.T(i18n.MainMenuProfile), screenProfile, opens(screenProfile)},
 		{tr.T(i18n.MainMenuUser), screenUser, opens(screenUser)},
 		{tr.T(i18n.MainMenuQuit), screenMainMenu, func() tea.Cmd { return tea.Quit }},

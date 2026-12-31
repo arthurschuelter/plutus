@@ -135,6 +135,7 @@ Flat. No shadows or layered backgrounds; hierarchy comes from border color (238 
 - **Panels:** rounded corners `╭ ╮ ╰ ╯` with `─ │` edges; the title sits in the top border as `╭─ Title ───╮`, separated from the rule by one space either side.
 - **Rules:** a full-width faint `─` line separates a table from its total row and the allocation list from its summary.
 - **Bars:** `█` fill, `⢕` dotted track, `│` target tick.
+- **Growth chart:** braille line cells from the U+2800 block, two dots wide and four tall per cell.
 - **Markers:** `›` for the selected row, `▌` in class ink for allocation-detail rows, `→` in the next-contribution line, `▲/▼` for gain direction (none at break-even, which renders muted), `◀` for the next-contribution row, `·` as the inline separator in titles and summaries.
 
 ## Components
@@ -157,6 +158,9 @@ One row per class: 15-cell name, bar, then `now` (text) and `target` (muted); th
 ### Next contribution line
 `Next contribution → <class in its ink, bold> · R$ amount → target%`: lead in magenta bold, amount in muted. When every class is within 1 point of target it shows a single green "on target" line instead.
 
+### Growth chart
+The Growth screen opens with a range bar (`1M 6M 1Y All`; the selected range gets the focused-row treatment, others muted) and a legend on the right. Below it, three summary lines: change in value (bold), new investment (text) and asset growth (green or red with `▲/▼` and a percentage). The chart fills the remaining rows. It plots two braille line series on a shared scale: value in magenta, money invested in muted. Where both fall in one cell, magenta wins. The faint scale on the left shows the top and bottom amounts without decimals, and the faint date axis underneath shows the first and last dates as `YYYY-MM-DD`. Days without a snapshot carry the previous value forward, so gaps read as flat steps. With one snapshot the chart is replaced by a muted note, and with none by the empty-state line.
+
 ### Edit form
 Asset name bold with class muted, then fields as `label: value`; the focused field's label is magenta bold with `›`, others muted. The cursor is static (no blink).
 
@@ -178,5 +182,5 @@ One line under the frame, one space in: keys in magenta, descriptions muted, sep
 - **Don't** use banknote inks for status, emphasis or decoration.
 - **Don't** use green or red for anything but gain, loss and errors.
 - **Don't** use square or double box-drawing borders, drop shadows or filled panel backgrounds.
-- **Don't** depend on nerd-font icons or emoji; markers stay within `› ◀ ▌ → ▲ ▼ · █ ⢕ │ ─`.
+- **Don't** depend on nerd-font icons or emoji; markers stay within `› ◀ ▌ → ▲ ▼ · █ ⢕ │ ─`, plus braille cells for the growth chart.
 - **Don't** show more than one line of key help.

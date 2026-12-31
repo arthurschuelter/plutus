@@ -125,3 +125,14 @@ func fetchSymbols(baseURL string) tea.Cmd {
 		return symbolsMsg{symbols: data.Symbols}
 	}
 }
+
+func fetchHistory(baseURL, userID string) tea.Cmd {
+	return func() tea.Msg {
+		var data historyResponse
+		path := "/history?user=" + url.QueryEscape(userID)
+		if err := getJSON(endpoint(baseURL, path), &data); err != nil {
+			return historyMsg{userID: userID, err: fmt.Errorf("fetch history: %w", err)}
+		}
+		return historyMsg{userID: userID, points: data.History}
+	}
+}

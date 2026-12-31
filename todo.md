@@ -15,6 +15,9 @@
 ## Later / Ideas
 - [ ] Rebalancing suggestions: show how much to buy/sell per asset to match profile targets
 - [ ] Performance tracking: portfolio value over time, returns, and contribution history
+  - [x] Daily value and contribution history with a TUI Growth screen
+  - [ ] Time-weighted or annualized returns
+  - [ ] Count dividends as asset growth once dividend tracking lands
 - [ ] Dividends and income tracking (FIIs, stocks, fixed income), including taxes
 - [ ] Import/export assets and transactions (CSV, JSON) and database backup/restore
 - [ ] Search, sort, and filtering on asset and transaction lists

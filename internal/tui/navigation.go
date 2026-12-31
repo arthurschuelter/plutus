@@ -16,6 +16,7 @@ const (
 	screenEditAsset
 	screenAllocation
 	screenAllocationDetail
+	screenGrowth
 )
 
 var screenOrder = []screenID{
@@ -26,6 +27,7 @@ var screenOrder = []screenID{
 	screenEditAsset,
 	screenAllocation,
 	screenAllocationDetail,
+	screenGrowth,
 }
 
 type navigateMsg struct {
@@ -44,6 +46,11 @@ type groupSetter interface {
 // assetSetter is implemented by screens that edit a specific asset.
 type assetSetter interface {
 	setAsset(asset Asset)
+}
+
+// opener is implemented by screens that load their own data when shown.
+type opener interface {
+	open() tea.Cmd
 }
 
 // profileSetter is implemented by screens that display the active profile.

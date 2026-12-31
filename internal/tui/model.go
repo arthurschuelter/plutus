@@ -128,6 +128,7 @@ func New(apiURL string, tr *i18n.Translator) Model {
 			screenEditAsset:        newEditAssetScreen(ctx),
 			screenAllocation:       newAllocationScreen(ctx),
 			screenAllocationDetail: newAllocationDetailScreen(ctx),
+			screenGrowth:           newGrowthScreen(ctx),
 		},
 	}
 	m.help.Width = ctx.width
@@ -199,8 +200,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case reloadMsg:
 		return m, m.reload()
 	case navigateMsg:
-		m.navigate(msg)
-		return m, nil
+		return m, m.navigate(msg)
 	}
 	return m, m.updateCurrent(msg)
 }
@@ -228,8 +228,8 @@ func (m *Model) reload() tea.Cmd {
 }
 
 // navigate switches to the target screen, handing the optional selection to
-// screens that accept one.
-func (m *Model) navigate(msg navigateMsg) {
+// screens that accept one, and starts any load the screen needs.
+func (m *Model) navigate(msg navigateMsg) tea.Cmd {
 	target := m.screens[msg.to]
 	if setter, ok := target.(groupSetter); ok {
 		setter.setGroup(msg.group)
@@ -243,6 +243,10 @@ func (m *Model) navigate(msg navigateMsg) {
 		setter.setProfile(m.ctx.profile)
 	}
 	m.screen = msg.to
+	if o, ok := target.(opener); ok {
+		return o.open()
+	}
+	return nil
 }
 
 // broadcast forwards a message to every screen, for changes in shared state.
