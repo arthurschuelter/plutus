@@ -20,16 +20,20 @@ import (
 const (
 	// DefaultBrapiURL is the brapi.dev quote endpoint base.
 	DefaultBrapiURL = "https://brapi.dev/api/quote/"
-	fetchWorkers    = 4
-	requestTimeout  = 10 * time.Second
-	maxErrorBody    = 4 << 10
+	// fetchWorkers is 1 because brapi.dev plans limit simultaneous requests.
+	fetchWorkers   = 1
+	maxRetries     = 3
+	retryDelay     = time.Second
+	requestTimeout = 10 * time.Second
+	maxErrorBody   = 4 << 10
 )
 
 // Brapi fetches quotes from brapi.dev, one symbol per request.
 type Brapi struct {
-	baseURL string
-	token   string
-	client  *http.Client
+	baseURL    string
+	token      string
+	client     *http.Client
+	retryDelay time.Duration
 }
 
 // NewBrapi creates a brapi.dev client authenticated with token.
@@ -40,9 +44,10 @@ func NewBrapi(token string) *Brapi {
 // NewBrapiAt creates a brapi.dev client against baseURL, for tests.
 func NewBrapiAt(baseURL, token string) *Brapi {
 	return &Brapi{
-		baseURL: strings.TrimRight(baseURL, "/") + "/",
-		token:   token,
-		client:  &http.Client{Timeout: requestTimeout},
+		baseURL:    strings.TrimRight(baseURL, "/") + "/",
+		token:      token,
+		client:     &http.Client{Timeout: requestTimeout},
+		retryDelay: retryDelay,
 	}
 }
 
@@ -105,7 +110,25 @@ func groupFailures(failed map[string][]string) error {
 	return errors.Join(errs...)
 }
 
+// errRateLimited marks a 429 response, which is retried after a short wait.
+var errRateLimited = errors.New("rate limited")
+
+// fetchOne fetches one quote, retrying when brapi.dev reports a rate limit.
 func (b *Brapi) fetchOne(ctx context.Context, symbol string) (float64, error) {
+	for attempt := 0; ; attempt++ {
+		price, err := b.request(ctx, symbol)
+		if !errors.Is(err, errRateLimited) || attempt == maxRetries {
+			return price, err
+		}
+		select {
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		case <-time.After(b.retryDelay * time.Duration(attempt+1)):
+		}
+	}
+}
+
+func (b *Brapi) request(ctx context.Context, symbol string) (float64, error) {
 	endpoint := b.baseURL + url.PathEscape(symbol) + "?token=" + url.QueryEscape(b.token)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
@@ -127,10 +150,14 @@ func (b *Brapi) fetchOne(ctx context.Context, symbol string) (float64, error) {
 		return 0, fmt.Errorf("decode: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		if msg := strings.TrimSpace(data.Message); msg != "" {
-			return 0, fmt.Errorf("HTTP %d: %s", resp.StatusCode, truncate(msg))
+		status := fmt.Errorf("HTTP %d", resp.StatusCode)
+		if resp.StatusCode == http.StatusTooManyRequests {
+			status = fmt.Errorf("%w: HTTP %d", errRateLimited, resp.StatusCode)
 		}
-		return 0, fmt.Errorf("HTTP %d", resp.StatusCode)
+		if msg := strings.TrimSpace(data.Message); msg != "" {
+			return 0, fmt.Errorf("%w: %s", status, truncate(msg))
+		}
+		return 0, status
 	}
 	if len(data.Results) == 0 || data.Results[0].RegularMarketPrice <= 0 {
 		return 0, errors.New("no price in response")
