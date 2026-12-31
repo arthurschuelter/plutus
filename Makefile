@@ -1,4 +1,4 @@
-.PHONY: help api tui build test db-up db-down migrate-up migrate-down migrate-status migrate-create fmt vet lint lint-fix tidy clean
+.PHONY: help api tui refresh build test db-up db-down migrate-up migrate-down migrate-status migrate-create fmt vet lint lint-fix tidy clean
 
 BINARY := bin/api
 PKG := ./cmd/api
@@ -10,6 +10,7 @@ MIGRATIONS_DIR ?= migrations
 DATABASE_URL ?= postgres://plutus:plutus@localhost:5432/plutus?sslmode=disable
 GOOSE_VERSION ?= v3.29.0
 GOOSE_TAGS ?= no_mysql no_mssql no_azuresql no_clickhouse no_sqlite3 no_libsql no_vertica no_ydb
+API_URL ?= http://localhost:8080
 GOOSE ?= go run -tags "$(GOOSE_TAGS)" github.com/pressly/goose/v3/cmd/goose@$(GOOSE_VERSION)
 
 help: 
@@ -20,6 +21,9 @@ server:
 
 tui:
 	go run ./cmd/tui
+
+refresh: ## Force the running API to reload asset prices past the Redis cache
+	@curl -fsS -X POST "$(API_URL)/symbols/refresh" > /dev/null && echo "asset prices refreshed on $(API_URL)"
 
 build:
 	go build -o $(BINARY) $(PKG)
