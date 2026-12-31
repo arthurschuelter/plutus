@@ -65,6 +65,16 @@ func (f fakeStore) RecordSnapshot(context.Context, string, time.Time) error {
 	return nil
 }
 
+func (f fakeStore) History(_ context.Context, userID string) ([]portfolio.HistoryPoint, error) {
+	if userID == "" {
+		userID = "1"
+	}
+	if _, ok := f.assets[userID]; !ok {
+		return nil, portfolio.ErrUserNotFound
+	}
+	return []portfolio.HistoryPoint{}, nil
+}
+
 func TestRoutes(t *testing.T) {
 	store := fakeStore{
 		symbols: []cache.Symbol{{Name: "PETR4", Price: 12}},
@@ -84,6 +94,8 @@ func TestRoutes(t *testing.T) {
 		{"/assets?user=999", http.StatusNotFound},
 		{"/symbols", http.StatusOK},
 		{"/users", http.StatusOK},
+		{"/history?user=1", http.StatusOK},
+		{"/history?user=999", http.StatusNotFound},
 		{"/unknown", http.StatusNotFound},
 	} {
 		rec := httptest.NewRecorder()
@@ -98,6 +110,12 @@ func TestRoutes(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Errorf("PATCH /assets status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/history?user=1", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("POST /history status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 	}
 
 	rec = httptest.NewRecorder()
