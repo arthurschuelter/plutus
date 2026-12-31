@@ -109,3 +109,26 @@ func TestRefresherFetchFailureStillRefreshesCache(t *testing.T) {
 		t.Fatalf("Refresh err=%v cache calls=%d, want cache refreshed", err, c.calls)
 	}
 }
+
+func TestRefresherFetchSymbolsSavesOnlyThose(t *testing.T) {
+	store := &fakeStore{symbols: []string{"BBAS3", "PETR4"}}
+	provider := &fakeProvider{quotes: []cache.Symbol{{Name: "WEGE3", Price: 47.27}}}
+	r := NewRefresher(store, provider, &fakeCache{})
+	r.now = func() time.Time { return now }
+
+	r.FetchSymbols(context.Background(), []string{"WEGE3"})
+
+	if provider.calls != 1 || len(store.saved) != 1 || store.saved[0].Name != "WEGE3" {
+		t.Fatalf("calls = %d, saved = %v, want one fetch saving WEGE3", provider.calls, store.saved)
+	}
+}
+
+func TestRefresherFetchSymbolsSkipsWithoutProviderOrSymbols(t *testing.T) {
+	NewRefresher(&fakeStore{}, nil, &fakeCache{}).FetchSymbols(context.Background(), []string{"WEGE3"})
+
+	provider := &fakeProvider{}
+	NewRefresher(&fakeStore{}, provider, &fakeCache{}).FetchSymbols(context.Background(), nil)
+	if provider.calls != 0 {
+		t.Fatalf("provider called %d times for no symbols", provider.calls)
+	}
+}

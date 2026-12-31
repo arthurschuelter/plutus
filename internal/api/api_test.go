@@ -65,6 +65,19 @@ func (f fakeStore) UpdateAsset(_ context.Context, userID string, update portfoli
 	return assets, nil
 }
 
+func (f fakeStore) AddAsset(_ context.Context, userID string, p portfolio.AssetPurchase) (portfolio.KnownAsset, []portfolio.Asset, error) {
+	if _, ok := f.assets[userID]; !ok {
+		return portfolio.KnownAsset{}, nil, portfolio.ErrUserNotFound
+	}
+	return portfolio.KnownAsset{Symbol: p.Symbol, Exchange: portfolio.ExchangeB3}, f.assets[userID], nil
+}
+
+func (f fakeStore) KnownAssets(context.Context) ([]portfolio.KnownAsset, error) {
+	return []portfolio.KnownAsset{{Symbol: "PETR4", Exchange: portfolio.ExchangeB3}}, nil
+}
+
+func (f fakeStore) FetchSymbols(context.Context, []string) {}
+
 func (f fakeStore) RecordSnapshot(context.Context, string, time.Time) error {
 	return nil
 }
@@ -98,6 +111,7 @@ func TestRoutes(t *testing.T) {
 		{"/assets?user=999", http.StatusNotFound},
 		{"/symbols", http.StatusOK},
 		{"/users", http.StatusOK},
+		{"/assets/known", http.StatusOK},
 		{"/history?user=1", http.StatusOK},
 		{"/history?user=999", http.StatusNotFound},
 		{"/unknown", http.StatusNotFound},
@@ -114,6 +128,13 @@ func TestRoutes(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Errorf("PATCH /assets status = %d, want %d", rec.Code, http.StatusOK)
+	}
+
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/assets?user=1", strings.NewReader(`{"symbol":"BBAS3","quantity":10,"totalCost":148.2}`))
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Errorf("POST /assets status = %d, want %d", rec.Code, http.StatusCreated)
 	}
 
 	rec = httptest.NewRecorder()

@@ -29,6 +29,11 @@ func Update(ctx context.Context, store Store, provider Provider, now time.Time) 
 	if err != nil {
 		return 0, fmt.Errorf("list quoted symbols: %w", err)
 	}
+	return fetchAndSave(ctx, store, provider, symbols, now)
+}
+
+// fetchAndSave fetches quotes for symbols and stores them as now's price.
+func fetchAndSave(ctx context.Context, store Store, provider Provider, symbols []string, now time.Time) (int, error) {
 	if len(symbols) == 0 {
 		return 0, nil
 	}
@@ -84,4 +89,19 @@ func (r *Refresher) FetchPrices(ctx context.Context) {
 		return
 	}
 	log.Printf("asset prices fetched for %d assets", n)
+}
+
+// FetchSymbols updates the stored prices of the given symbols only, such as
+// an asset that was just bought, and logs the outcome. Like FetchPrices it
+// never fails the caller, and it does not touch the quote cache.
+func (r *Refresher) FetchSymbols(ctx context.Context, symbols []string) {
+	if r.provider == nil || len(symbols) == 0 {
+		return
+	}
+	n, err := fetchAndSave(ctx, r.store, r.provider, symbols, r.now())
+	if err != nil {
+		log.Printf("asset prices fetched for %d of %v, with errors: %v", n, symbols, err)
+		return
+	}
+	log.Printf("asset prices fetched for %v", symbols)
 }

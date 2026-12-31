@@ -43,3 +43,14 @@ func TestWriteJSONEncodeError(t *testing.T) {
 		t.Errorf("log = %q, want encode error details", got)
 	}
 }
+
+func TestWriteJSONStatus(t *testing.T) {
+	rec := httptest.NewRecorder()
+	WriteJSONStatus(rec, http.StatusCreated, map[string]int{"n": 1})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
+		t.Errorf("Content-Type = %q, want application/json", ct)
+	}
+}
