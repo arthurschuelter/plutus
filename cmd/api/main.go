@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -46,7 +47,8 @@ func main() {
 	quoteCache := connectRedis(ctx, *redisAddr)
 	defer closeRedis(quoteCache)
 
-	syncDailyPrices(ctx, st, quoteCache)
+	logPriceUpdate(ctx, st)
+	refreshQuoteCache(ctx, quoteCache)
 	recordSnapshots(ctx, st)
 
 	symbols := cache.NewCachedSymbols(st, quoteCache)
@@ -72,20 +74,43 @@ func closeRedis(quoteCache cache.RedisCache) {
 	}
 }
 
-func syncDailyPrices(ctx context.Context, st *store.Store, quoteCache cache.RedisCache) {
-	updated, err := cache.SyncDaily(ctx, st, "cache.json", time.Now())
-	if err != nil {
-		log.Printf("daily asset prices not updated: %v", err)
+// logPriceUpdate reports when asset prices were last stored, so a stale
+// price set is visible in the startup log.
+func logPriceUpdate(ctx context.Context, st *store.Store) {
+	update, ok, err := st.LatestPriceUpdate(ctx)
+	switch {
+	case err != nil:
+		log.Printf("asset prices last update unknown: %v", err)
+	case !ok:
+		log.Println("asset prices never updated: no prices stored")
+	default:
+		log.Printf("asset prices last updated %s (%d assets, %s)",
+			update.Date.Format("2006-01-02"), update.Assets, priceAge(update.Date, time.Now()))
+	}
+}
+
+// priceAge describes how many whole days separate date from now.
+func priceAge(date, now time.Time) string {
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	days := int(today.Sub(date.UTC().Truncate(24*time.Hour)).Hours() / 24)
+	switch {
+	case days <= 0:
+		return "today"
+	case days == 1:
+		return "1 day ago"
+	default:
+		return fmt.Sprintf("%d days ago", days)
+	}
+}
+
+// refreshQuoteCache drops cached quotes on start so Redis is refilled from
+// PostgreSQL on the first request instead of serving a previous run's prices.
+func refreshQuoteCache(ctx context.Context, quoteCache cache.RedisCache) {
+	if quoteCache == nil {
 		return
 	}
-	if !updated {
-		return
-	}
-	log.Println("daily asset prices updated")
-	if quoteCache != nil {
-		if err := quoteCache.InvalidateSymbols(ctx); err != nil {
-			log.Printf("invalidate symbol cache: %v", err)
-		}
+	if err := quoteCache.InvalidateSymbols(ctx); err != nil {
+		log.Printf("invalidate symbol cache: %v", err)
 	}
 }
 
