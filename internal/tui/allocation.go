@@ -157,26 +157,14 @@ func groupForClass(class AssetClass) int {
 func quoteIndex(symbols []cache.Symbol) map[string]cache.Symbol {
 	quotes := make(map[string]cache.Symbol, len(symbols))
 	for _, symbol := range symbols {
-		quotes[strings.ToUpper(symbol.Name)] = symbol
+		quotes[portfolio.PriceKey(symbol.Name)] = symbol
 	}
 	return quotes
 }
 
 func portfolioAssetValue(asset Asset, quotes map[string]cache.Symbol) float64 {
-	if asset.Quantity == 0 {
-		return 0
-	}
-	qty := float64(asset.Quantity)
-	symbol := strings.ToUpper(strings.TrimSpace(asset.Symbol))
-	if symbol != "" {
-		if quote, ok := quotes[symbol]; ok {
-			return quote.Price * qty
-		}
-	}
-	if asset.AverageCost != 0 {
-		return asset.AverageCost * qty
-	}
-	return asset.TotalCost
+	quote, ok := quotes[portfolio.PriceKey(asset.Symbol)]
+	return asset.Value(quote.Price, ok)
 }
 
 type totals struct {
