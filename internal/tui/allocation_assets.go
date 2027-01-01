@@ -17,7 +17,7 @@ import (
 // holding is flagged in By asset.
 const concentrationLimit = 10.0
 
-// By asset columns: value, share with its ▲ marker, gain and return. The
+// By asset columns: value, share with its ▼ marker, gain and return. The
 // return column is dropped, and the bar may shrink below the usual minimum,
 // when the panel is too narrow for all of them.
 const (
@@ -174,7 +174,7 @@ func renderAssetRows(visible, all []assetRow, barWidth, cursor int, by assetSort
 		}
 		marker := "  "
 		if row.share > concentrationLimit {
-			marker = " ▲"
+			marker = " ▼"
 		}
 		gain := padLeft(formatMoneySigned(tr, row.gain()), assetGainWidth)
 		if showReturn {
@@ -183,7 +183,7 @@ func renderAssetRows(visible, all []assetRow, barWidth, cursor int, by assetSort
 		lines = append(lines, nameStyle.Render(fit(truncate(name, allocationNameWidth), allocationNameWidth))+" "+bar+" "+
 			textStyle.Render(padLeft("R$ "+tr.FormatNumber(row.value), assetValueWidth)+
 				padLeft(fmt.Sprintf("%.0f%%", row.share), assetShareWidth))+
-			strongStyle.Render(marker)+signedStyle(row.gain()).Render(gain))
+			negativeStyle.Render(marker)+signedStyle(row.gain()).Render(gain))
 	}
 	return lines
 }

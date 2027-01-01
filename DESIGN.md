@@ -67,7 +67,7 @@ components:
 
 Plutus is a lazygit-style workspace: navigation in a left sidebar, one focused panel on the right, key help on the last line. Everything is drawn in terminal cells with ANSI 256 colors and box-drawing characters; nothing depends on images, nerd-font glyphs or mouse input. The home screen answers the two product questions at once: an Overview panel (total, invested, gain) above an Allocation panel that shows each class against its profile target and names the next contribution.
 
-Color is spent with intent. A grey ramp carries all structure and text, magenta 205 marks focus and selection, green and red mean gain and loss, and the six Real banknote inks identify allocation classes. The result should read as calm and exact at 80x24, like lazygit and gh-dash, never busy or decorative.
+Color is spent with intent. A grey ramp carries all structure and text, magenta 205 marks focus and selection, green and red mean gain and loss (and which way an allocation should move), and the six Real banknote inks identify allocation classes. The result should read as calm and exact at 80x24, like lazygit and gh-dash, never busy or decorative.
 
 **Key Characteristics:**
 - Rounded box-drawing panels with the title set into the top border.
@@ -93,7 +93,7 @@ A grey ramp for structure, one magenta for focus, two signal colors for money mo
 - **Tick White** (255): the target tick on allocation bars.
 
 ### Signal
-- **Gain Green** (114) and **Loss Red** (203): gain and loss amounts, percentages and the ▲/▼ arrow. Loss red also carries errors and the liquidation prompt.
+- **Gain Green** (114) and **Loss Red** (203): gain and loss amounts, percentages and the ▲/▼ arrow. The same pair marks allocation direction: a green ▲ on the class to increase, a red ▼ on the class or holding to decrease. Loss red also carries errors and the liquidation prompt.
 
 ### Banknote Inks
 One per allocation class, in `allocationGroups` order: **Stocks** R$ 2 blue (#3d7cc9), **FIIs** R$ 50 orange (#d9772e), **Fixed Income** R$ 100 teal (#3e9a8a), **Treasure** R$ 20 yellow (#d9a62e), **International** R$ 5 purple (#9b6bc2), **Crypto** R$ 200 sepia (#a88c6a); "Other" falls back to muted 244. ETFs have no group or ink of their own: each counts toward the group of what it holds, and the Holdings class column shows it as `ETF·STK`, `ETF·INT`, `ETF·FIX`, `ETF·TRS` and so on. Treasure (Tesouro Direto) is apart from Fixed Income (CDB, LCA, LCI); government-bond ETFs count toward Treasure. An ETF with no known exposure falls under "Other".
@@ -103,7 +103,7 @@ One per allocation class, in `allocationGroups` order: **Stocks** R$ 2 blue (#3d
 
 **The Banknote Rule.** A banknote ink always means an asset class: bar fill, class name in the allocation summary and next-contribution line, the `▌` marker in allocation detail. It never decorates anything else.
 
-**The Money Signal Rule.** Green and red appear only for gain, loss and errors, never for allocation status or emphasis.
+**The Money Signal Rule.** Green and red appear only for gain, loss, errors and the direction an allocation should move (▲ increase, ▼ decrease), never for emphasis.
 
 ## Typography
 
@@ -136,7 +136,7 @@ Flat. No shadows or layered backgrounds; hierarchy comes from border color (238 
 - **Rules:** a full-width faint `─` line separates a table from its total row and the allocation list from its summary.
 - **Bars:** `█` fill, `⢕` dotted track, `│` target tick.
 - **Growth chart:** braille line cells from the U+2800 block, two dots wide and four tall per cell.
-- **Markers:** `›` for the selected row, `▌` in class ink for allocation-detail rows, `→` in the next-contribution line, `▲/▼` for gain direction (none at break-even, which renders muted), `◀` for the next-contribution row, `·` as the inline separator in titles and summaries.
+- **Markers:** `›` for the selected row, `▌` in class ink for allocation-detail rows, `→` in the next-contribution line, `▲/▼` for gain direction (none at break-even, which renders muted) and for allocation direction (green ▲ increase, red ▼ decrease), `·` as the inline separator in titles and summaries.
 
 ## Components
 
@@ -153,12 +153,12 @@ Selected row: magenta bold with `›`; others text 252 indented two spaces. Seco
 Faint header row, text rows, muted class and average-price cells, gain cells in green or red (faint when no price). The selected row gets the 236 background and a magenta `›` name. A faint rule and a bold total row close the table.
 
 ### Allocation bars (signature)
-One row per class: 15-cell name, bar, then `now` (text) and `target` (muted); the next-contribution class carries a magenta `◀` marker. A muted `now / target` header sits above the bars on every view. The signed `Δ` column is hidden for now (commented out in `renderAllocationBars`). The "Next contribution" line is pinned to the bottom row of its panel. The bar scale is the largest share or target rounded up to the next 10%, so bars compare within one view. The white tick sits at the target; where it falls inside the fill it is drawn on the class-ink background. Used on home, the Allocation screen (selectable, with a class summary line) and the profile preview.
+One row per class: 15-cell name, bar, then `now` (text) and `target` (muted); the class furthest under its target (the next contribution) carries a green `▲`, and the class furthest over its target a red `▼`; a class within 1 point of its target is never flagged. A muted `now / target` header sits above the bars on every view. The signed `Δ` column is hidden for now (commented out in `renderAllocationBars`). The "Next contribution" line is pinned to the bottom row of its panel. The bar scale is the largest share or target rounded up to the next 10%, so bars compare within one view. The white tick sits at the target; where it falls inside the fill it is drawn on the class-ink background. Used on home, the Allocation screen (selectable, with a class summary line) and the profile preview.
 
 ### Allocation modes (By group / By type / By asset)
 The Allocation screen has three modes, cycled with `t`; the key help names the mode `t` opens. The first line of the panel names all three, the active one in magenta with chevrons and the others muted: `‹ By group ›    By type    By asset`. When they do not fit, only the active mode is named. By group is the Allocation bars above. By type compares what was bought: one row per asset type that has holdings (ETFs, Stocks, FIIs, Fixed income, Treasure, BDRs, Crypto, Other), largest first, with value, share, asset count and signed return in place of `now / target`; there is no target tick or next-contribution line. Each type's bar is split into the banknote inks of the groups its money counts toward, biggest segment first, so an ETF bar shows what the ETFs hold without ETFs getting an ink of their own. The summary line under the rule spells out a type that spans several groups, each amount in its group's ink (`ETFs → International R$ … · Stocks R$ …`). `enter` opens the detail listing that type's assets, each `▌` marker in the ink of its own group. The mode lasts for the session.
 
-By asset lists every holding, one row each, and scrolls with the cursor when the list is taller than the panel. `s` switches its sort, and the key help names the sort `s` opens. **Sorted by share** (the default) draws each bar in the ink of the asset's group, against one scale for the whole list; a holding over 10% of the portfolio carries a white `▲` after its share, and the summary line counts them. **Sorted by gain** ranks by gain in R$, and the bar is split at a faint `│`: gains grow right in green, losses grow left in red, on one scale set by the largest absolute gain; the summary line says what the top gainers made of the total gain. Columns are value, share, gain and return; below 68 inner columns the return column is dropped and the bar may shrink to 3 cells. `enter` opens the asset's edit screen, and `esc` or save returns to Allocation.
+By asset lists every holding, one row each, and scrolls with the cursor when the list is taller than the panel. `s` switches its sort, and the key help names the sort `s` opens. **Sorted by share** (the default) draws each bar in the ink of the asset's group, against one scale for the whole list; a holding over 10% of the portfolio carries a red `▼` after its share (it should shrink), and the summary line counts them. **Sorted by gain** ranks by gain in R$, and the bar is split at a faint `│`: gains grow right in green, losses grow left in red, on one scale set by the largest absolute gain; the summary line says what the top gainers made of the total gain. Columns are value, share, gain and return; below 68 inner columns the return column is dropped and the bar may shrink to 3 cells. `enter` opens the asset's edit screen, and `esc` or save returns to Allocation.
 
 ### Next contribution line
 `Next contribution → <class in its ink, bold> · R$ amount → target%`: lead in magenta bold, amount in muted. When every class is within 1 point of target it shows a single green "on target" line instead.
@@ -188,7 +188,7 @@ One line under the frame, one space in: keys in magenta, descriptions muted, sep
 ### Don't:
 - **Don't** add colors outside the palette in `styles.go`; new roles map to an existing grey, magenta, signal or banknote token.
 - **Don't** use banknote inks for status, emphasis or decoration.
-- **Don't** use green or red for anything but gain, loss and errors.
+- **Don't** use green or red for anything but gain, loss, errors and allocation direction.
 - **Don't** use square or double box-drawing borders, drop shadows or filled panel backgrounds.
-- **Don't** depend on nerd-font icons or emoji; markers stay within `› ◀ ▌ → ▲ ▼ · █ ⢕ │ ─`, plus braille cells for the growth chart.
+- **Don't** depend on nerd-font icons or emoji; markers stay within `› ▌ → ▲ ▼ · █ ⢕ │ ─`, plus braille cells for the growth chart.
 - **Don't** show more than one line of key help.

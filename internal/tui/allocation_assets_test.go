@@ -115,12 +115,12 @@ func TestAllocationByAssetShareSort(t *testing.T) {
 	view := toByAsset(t, s)
 
 	// PETR4 44%, IVVB11 23%, BOVA11 14% and CDB Inter 12% are over 10%.
-	for _, want := range []string{"› PETR4", "44% ▲", "12% ▲", "+R$ 800.00", "+26.67%", "4 assets over the 10% limit"} {
+	for _, want := range []string{"› PETR4", "44% ▼", "12% ▼", "+R$ 800.00", "+26.67%", "4 assets over the 10% limit"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("By asset (share) lacks %q:\n%s", want, view)
 		}
 	}
-	if strings.Contains(view, "6% ▲") {
+	if strings.Contains(view, "6% ▼") {
 		t.Errorf("LCA BB at 6%% is under the limit and must not be flagged:\n%s", view)
 	}
 	if !hasHelp(s.ShortHelp(), "s", "sort by gain") {
@@ -136,7 +136,7 @@ func TestAllocationByAssetNoneOverLimit(t *testing.T) {
 	}
 	s := newAllocationScreen(ctx)
 	view := toByAsset(t, s)
-	if strings.Contains(view, "▲") || !strings.Contains(view, "no asset over the 10% limit") {
+	if strings.Contains(view, "▼") || !strings.Contains(view, "no asset over the 10% limit") {
 		t.Errorf("eleven equal holdings are each 9%%, none over the limit:\n%s", view)
 	}
 }

@@ -2,7 +2,10 @@ package tui
 
 import (
 	"math"
+	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/arthurschuelter/plutus/internal/api/cache"
 	"github.com/arthurschuelter/plutus/internal/i18n"
@@ -95,5 +98,48 @@ func TestAllocationETFWithoutExposureIsOther(t *testing.T) {
 	last := rows[len(rows)-1]
 	if last.name != "Other" || last.value != 50 {
 		t.Errorf("last row = %+v, want NEWX11's 50 under Other", last)
+	}
+}
+
+func TestAllocationBarsFlagTheLargestGaps(t *testing.T) {
+	rows := []allocationRow{
+		{group: 0, name: "Stocks", share: 40, target: 29},        // 11 over: decrease
+		{group: 1, name: "FIIs", share: 12, target: 20},          // 8 under
+		{group: 2, name: "Fixed income", share: 5, target: 17},   // 12 under: increase
+		{group: 3, name: "Treasure", share: 18, target: 17},      // 1 over, within the gap
+		{group: 4, name: "International", share: 22, target: 14}, // 8 over
+		{group: 5, name: "Crypto", share: 3, target: 3},
+	}
+	lines := renderAllocationBars(rows, 86, 0, false)
+	for i, line := range lines {
+		plain := ansi.Strip(line)
+		up, down := strings.HasSuffix(plain, "▲"), strings.HasSuffix(plain, "▼")
+		switch rows[i].name {
+		case "Fixed income":
+			if !up || down {
+				t.Errorf("the group furthest under target should carry ▲: %q", plain)
+			}
+		case "Stocks":
+			if !down || up {
+				t.Errorf("the group furthest over target should carry ▼: %q", plain)
+			}
+		default:
+			if up || down {
+				t.Errorf("%s should carry no target marker: %q", rows[i].name, plain)
+			}
+		}
+		if strings.Contains(plain, "◀") {
+			t.Errorf("the old ◀ marker should be gone: %q", plain)
+		}
+	}
+
+	// Within a point of every target, nothing is flagged.
+	for i := range rows {
+		rows[i].share = rows[i].target + 0.5
+	}
+	for _, line := range renderAllocationBars(rows, 86, 0, false) {
+		if plain := ansi.Strip(line); strings.ContainsAny(plain, "▲▼") {
+			t.Errorf("no group is off target, yet %q is flagged", plain)
+		}
 	}
 }

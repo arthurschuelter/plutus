@@ -15,7 +15,7 @@ import (
 
 const (
 	allocationNameWidth = 15
-	allocationNumsWidth = 14 // "  31%    24% ◀" (was 19 with the Δ column)
+	allocationNumsWidth = 14 // "  31%    24% ▲" (was 19 with the Δ column)
 	allocationMinBar    = 6
 	allocationMaxBar    = 44
 	// nextContributionMinGap is how far under target (in points) a class must
@@ -322,7 +322,7 @@ func allocationHeader(tr *i18n.Translator, width int) string {
 func renderAllocationBars(rows []allocationRow, width, cursor int, selectable bool) []string {
 	barWidth := allocationBarWidth(width)
 	scale := allocationScale(rows)
-	next := nextContribution(rows)
+	increase, decrease := nextContribution(rows), furthestOverTarget(rows)
 
 	lines := make([]string, 0, len(rows))
 	for i, row := range rows {
@@ -340,17 +340,20 @@ func renderAllocationBars(rows []allocationRow, width, cursor int, selectable bo
 
 		bar := allocationBar(row, barWidth, scale, color)
 
-		// The suggested class keeps a marker.
+		// The class to increase next and the one to decrease are flagged.
 		marker := "  "
-		if i == next {
-			marker = accentStyle.Render(" ◀")
+		switch i {
+		case increase:
+			marker = positiveStyle.Render(" ▲")
+		case decrease:
+			marker = negativeStyle.Render(" ▼")
 		}
 		// Δ column hidden for now. Under-target gaps read brightest, the
 		// suggested class takes the accent:
 		// gap := row.share - row.target
 		// gapStyle := mutedStyle
 		// switch {
-		// case i == next:
+		// case i == increase:
 		// 	gapStyle = accentStyle
 		// case gap < 0:
 		// 	gapStyle = textStyle
@@ -432,6 +435,18 @@ func nextContribution(rows []allocationRow) int {
 		}
 	}
 	return best
+}
+
+// furthestOverTarget returns the index of the class furthest over its
+// target, or -1 when none is more than nextContributionMinGap over.
+func furthestOverTarget(rows []allocationRow) int {
+	worst, worstGap := -1, nextContributionMinGap
+	for i, row := range rows {
+		if gap := row.share - row.target; gap > worstGap {
+			worst, worstGap = i, gap
+		}
+	}
+	return worst
 }
 
 // contributionToTarget is the amount that brings a class to its target share
