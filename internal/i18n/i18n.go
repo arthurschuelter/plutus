@@ -59,6 +59,7 @@ const (
 	AllocationGroupStocks         Key = "allocation.group.stocks"
 	AllocationGroupFIIs           Key = "allocation.group.fiis"
 	AllocationGroupFixedIncome    Key = "allocation.group.fixed_income"
+	AllocationGroupTreasure       Key = "allocation.group.treasure"
 	AllocationGroupInternational  Key = "allocation.group.international"
 	AllocationGroupCrypto         Key = "allocation.group.crypto"
 	AllocationGroupOther          Key = "allocation.group.other"
@@ -175,6 +176,7 @@ var messages = map[Locale]map[Key]string{
 		AllocationGroupStocks:         "Stocks",
 		AllocationGroupFIIs:           "FIIs",
 		AllocationGroupFixedIncome:    "Fixed Income",
+		AllocationGroupTreasure:       "Treasure",
 		AllocationGroupInternational:  "International",
 		AllocationGroupCrypto:         "Crypto",
 		AllocationGroupOther:          "Other",
@@ -289,6 +291,7 @@ var messages = map[Locale]map[Key]string{
 		AllocationGroupStocks:         "Ações",
 		AllocationGroupFIIs:           "FIIs",
 		AllocationGroupFixedIncome:    "Renda Fixa",
+		AllocationGroupTreasure:       "Tesouro",
 		AllocationGroupInternational:  "Internacional", //nolint:misspell // Portuguese
 		AllocationGroupCrypto:         "Cripto",
 		AllocationGroupOther:          "Outros",

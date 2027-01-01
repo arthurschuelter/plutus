@@ -57,10 +57,11 @@ func TestProfileTargetFallsBackToBalanced(t *testing.T) {
 }
 
 func TestProfileTargetsAfterETFSplit(t *testing.T) {
-	want := map[Profile][]float64{ // stocks, FIIs, fixed income, international, crypto
-		ProfileConservative: {9, 14, 68, 8, 1},
-		ProfileBalanced:     {29, 20, 34, 14, 3},
-		ProfileAggressive:   {42, 13, 13, 27, 5},
+	// Treasure's target is half of the former fixed income target.
+	want := map[Profile][]float64{ // stocks, FIIs, fixed income, treasure, international, crypto
+		ProfileConservative: {9, 14, 34, 34, 8, 1},
+		ProfileBalanced:     {29, 20, 17, 17, 14, 3},
+		ProfileAggressive:   {42, 13, 6, 7, 27, 5},
 	}
 	for profile, targets := range want {
 		for i, group := range AllocationGroups {
@@ -81,7 +82,9 @@ func TestExposure(t *testing.T) {
 		{ClassStock, "", AllocationGroupStocks, true},
 		{ClassStock, AllocationGroupInternational, AllocationGroupStocks, true}, // only ETFs use the stored value
 		{ClassFII, "", AllocationGroupFIIs, true},
-		{ClassTreasure, "", AllocationGroupFixedIncome, true},
+		{ClassTreasure, "", AllocationGroupTreasure, true},
+		{ClassCDB, "", AllocationGroupFixedIncome, true},
+		{ClassETF, AllocationGroupTreasure, AllocationGroupTreasure, true},
 		{ClassGlobal, "", AllocationGroupInternational, true},
 		{ClassCrypto, "", AllocationGroupCrypto, true},
 		{ClassETF, AllocationGroupInternational, AllocationGroupInternational, true},

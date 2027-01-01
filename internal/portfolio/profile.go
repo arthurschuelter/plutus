@@ -50,6 +50,7 @@ const (
 	AllocationGroupStocks        AllocationGroup = "stocks"
 	AllocationGroupFIIs          AllocationGroup = "fiis"
 	AllocationGroupFixedIncome   AllocationGroup = "fixed_income"
+	AllocationGroupTreasure      AllocationGroup = "treasure"
 	AllocationGroupInternational AllocationGroup = "international"
 	AllocationGroupCrypto        AllocationGroup = "crypto"
 )
@@ -59,6 +60,7 @@ var AllocationGroups = []AllocationGroup{
 	AllocationGroupStocks,
 	AllocationGroupFIIs,
 	AllocationGroupFixedIncome,
+	AllocationGroupTreasure,
 	AllocationGroupInternational,
 	AllocationGroupCrypto,
 }
@@ -82,8 +84,10 @@ func Exposure(class AssetClass, stored AllocationGroup) (AllocationGroup, bool) 
 		return AllocationGroupStocks, true
 	case ClassFII:
 		return AllocationGroupFIIs, true
-	case ClassFix, ClassCDB, ClassLCA, ClassLCI, ClassTreasure:
+	case ClassFix, ClassCDB, ClassLCA, ClassLCI:
 		return AllocationGroupFixedIncome, true
+	case ClassTreasure:
+		return AllocationGroupTreasure, true
 	case ClassGlobal:
 		return AllocationGroupInternational, true
 	case ClassCrypto:
@@ -97,25 +101,29 @@ func Exposure(class AssetClass, stored AllocationGroup) (AllocationGroup, bool) 
 
 var profileTargets = map[Profile]map[AllocationGroup]float64{
 	// The former ETF target was split evenly over the other groups except
-	// crypto, extra points going in the order listed.
+	// crypto, extra points going in the order listed. Treasure then took half
+	// of the fixed income target (the extra point of an odd split to Treasure).
 	ProfileConservative: {
 		AllocationGroupStocks:        9,
 		AllocationGroupFIIs:          14,
-		AllocationGroupFixedIncome:   68,
+		AllocationGroupFixedIncome:   34,
+		AllocationGroupTreasure:      34,
 		AllocationGroupInternational: 8,
 		AllocationGroupCrypto:        1,
 	},
 	ProfileBalanced: {
 		AllocationGroupStocks:        29,
 		AllocationGroupFIIs:          20,
-		AllocationGroupFixedIncome:   34,
+		AllocationGroupFixedIncome:   17,
+		AllocationGroupTreasure:      17,
 		AllocationGroupInternational: 14,
 		AllocationGroupCrypto:        3,
 	},
 	ProfileAggressive: {
 		AllocationGroupStocks:        42,
 		AllocationGroupFIIs:          13,
-		AllocationGroupFixedIncome:   13,
+		AllocationGroupFixedIncome:   6,
+		AllocationGroupTreasure:      7,
 		AllocationGroupInternational: 27,
 		AllocationGroupCrypto:        5,
 	},

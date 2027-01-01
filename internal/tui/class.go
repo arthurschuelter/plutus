@@ -68,6 +68,7 @@ var exposureLabels = map[portfolio.AllocationGroup]string{
 	portfolio.AllocationGroupStocks:        "STK",
 	portfolio.AllocationGroupFIIs:          "FII",
 	portfolio.AllocationGroupFixedIncome:   "FIX",
+	portfolio.AllocationGroupTreasure:      "TRS",
 	portfolio.AllocationGroupInternational: "INT",
 	portfolio.AllocationGroupCrypto:        "CRY",
 }

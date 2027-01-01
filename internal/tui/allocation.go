@@ -34,6 +34,7 @@ var allocationGroups = []allocationGroup{
 	{i18n.AllocationGroupStocks, portfolio.AllocationGroupStocks},
 	{i18n.AllocationGroupFIIs, portfolio.AllocationGroupFIIs},
 	{i18n.AllocationGroupFixedIncome, portfolio.AllocationGroupFixedIncome},
+	{i18n.AllocationGroupTreasure, portfolio.AllocationGroupTreasure},
 	{i18n.AllocationGroupInternational, portfolio.AllocationGroupInternational},
 	{i18n.AllocationGroupCrypto, portfolio.AllocationGroupCrypto},
 }

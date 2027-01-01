@@ -176,8 +176,8 @@ func TestAddAssetNewETFSendsExposure(t *testing.T) {
 		t.Fatalf("a new ETF should ask for its exposure:\n%s", view)
 	}
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyTab}) // exposure
-	for range 3 {
-		model = press(t, model, tea.KeyMsg{Type: tea.KeyRight}) // stocks -> FIIs -> fixed income -> international
+	for range 4 {
+		model = press(t, model, tea.KeyMsg{Type: tea.KeyRight}) // stocks -> FIIs -> fixed income -> treasure -> international
 	}
 	if view := model.View(); !strings.Contains(view, "‹ International ›") {
 		t.Fatalf("exposure selector should show International:\n%s", view)
@@ -198,6 +198,7 @@ func TestClassBadge(t *testing.T) {
 	}{
 		{ClassETF, portfolio.AllocationGroupInternational, "ETF·INT"},
 		{ClassETF, portfolio.AllocationGroupFixedIncome, "ETF·FIX"},
+		{ClassETF, portfolio.AllocationGroupTreasure, "ETF·TRS"},
 		{ClassETF, "", "ETF"},
 		{ClassStock, portfolio.AllocationGroupStocks, "STK"},
 	} {

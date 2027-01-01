@@ -13,7 +13,7 @@
 - [ ] Allocation
   - [x] ETFs count toward what they hold (exposure per asset; the ETF group and target are gone)
   - [x] Navigate the assets of a group, with quantity × price = value for the focused one
-  - [ ] A Treasure group of its own, split out of Fixed Income, with its own profile target
+  - [x] A Treasure group of its own, split out of Fixed Income, with its own profile target (government-bond ETFs count toward it)
   - [ ] Still show how much is in ETFs in total, e.g. an "of which ETFs: R$ X (Y%)" line or a breakdown on the allocation screen
   - [ ] Change an existing ETF's exposure from the TUI/API (today: SQL)
 - [ ] Transaction history: `GET /transactions?user=<id>` and a TUI screen showing buy/sell/adjust entries

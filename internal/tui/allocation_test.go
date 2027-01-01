@@ -36,6 +36,7 @@ func TestAllocationRows(t *testing.T) {
 		{Symbol: "PETR4", Class: ClassStock, Quantity: 10, TotalCost: 100},
 		{Symbol: "HGLG11", Class: ClassFII, Quantity: 5, TotalCost: 500},
 		{Label: "CDB", Class: ClassFix, Quantity: 1, TotalCost: 1000, AverageCost: 1100},
+		{Label: "Tesouro Selic", Class: ClassTreasure, Quantity: 1, TotalCost: 700, AverageCost: 750},
 		{Symbol: "IVVB11", Class: ClassETF, Exposure: portfolio.AllocationGroupInternational, Quantity: 2, TotalCost: 200},
 		{Symbol: "GOOGL34", Class: ClassGlobal, Quantity: 4, TotalCost: 300},
 		{Symbol: "BTC", Class: ClassCrypto, Quantity: 1, TotalCost: 500},
@@ -47,14 +48,15 @@ func TestAllocationRows(t *testing.T) {
 	tr := i18n.New(i18n.LocaleEN)
 	rows := allocationRows(assets, symbols, portfolio.ProfileBalanced, tr)
 
-	if len(rows) != 6 {
-		t.Fatalf("got %d rows, want 6", len(rows))
+	if len(rows) != 7 {
+		t.Fatalf("got %d rows, want 7", len(rows))
 	}
 
-	// IVVB11 is an ETF exposed to international stocks, so it counts there.
-	wantValues := []float64{120, 500, 1100, 500, 500, 100}
-	wantNames := []string{"Stocks", "FIIs", "Fixed Income", "International", "Crypto", "Other"}
-	wantTargets := []float64{29, 20, 34, 14, 3, 0}
+	// IVVB11 is an ETF exposed to international stocks, so it counts there;
+	// the Tesouro bond has a group of its own, apart from the CDB.
+	wantValues := []float64{120, 500, 1100, 750, 500, 500, 100}
+	wantNames := []string{"Stocks", "FIIs", "Fixed Income", "Treasure", "International", "Crypto", "Other"}
+	wantTargets := []float64{29, 20, 17, 17, 14, 3, 0}
 	for i, row := range rows {
 		if row.name != wantNames[i] {
 			t.Errorf("row %d name = %q, want %q", i, row.name, wantNames[i])
@@ -67,8 +69,8 @@ func TestAllocationRows(t *testing.T) {
 		}
 	}
 
-	// Total is 2820, so stocks are 120/2820 = 4.2553%.
-	if math.Abs(rows[0].share-100*120.0/2820.0) > 0.001 {
+	// Total is 3570, so stocks are 120/3570 = 3.3613%.
+	if math.Abs(rows[0].share-100*120.0/3570.0) > 0.001 {
 		t.Errorf("stocks share = %.4f", rows[0].share)
 	}
 
