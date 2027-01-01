@@ -52,7 +52,7 @@ func (h *AddHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !purchase.Valid() {
-		http.Error(w, "symbol, a whole quantity above zero and a totalCost above zero are required", http.StatusBadRequest)
+		http.Error(w, "symbol, a quantity above zero and a totalCost above zero are required", http.StatusBadRequest)
 		return
 	}
 

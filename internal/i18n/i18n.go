@@ -2,7 +2,6 @@
 package i18n
 
 import (
-	"fmt"
 	"os"
 	"strings"
 )
@@ -448,34 +447,6 @@ func (t *Translator) T(key Key) string {
 		return msg
 	}
 	return string(key)
-}
-
-// FormatNumber formats a value with two decimals using locale separators.
-func (t *Translator) FormatNumber(value float64) string {
-	format, ok := numberFormats[t.locale]
-	if !ok {
-		format = numberFormats[LocaleEN]
-	}
-
-	formatted := fmt.Sprintf("%.2f", value)
-	sign := ""
-	if strings.HasPrefix(formatted, "-") {
-		sign = "-"
-		formatted = formatted[1:]
-	}
-
-	parts := strings.SplitN(formatted, ".", 2)
-	var b strings.Builder
-	b.WriteString(sign)
-	for i, r := range parts[0] {
-		if i > 0 && (len(parts[0])-i)%3 == 0 {
-			b.WriteString(format.thousands)
-		}
-		b.WriteRune(r)
-	}
-	b.WriteString(format.decimal)
-	b.WriteString(parts[1])
-	return b.String()
 }
 
 func ParseLocale(tag string) (Locale, bool) {

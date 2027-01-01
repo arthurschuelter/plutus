@@ -2,7 +2,6 @@ package tui
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/arthurschuelter/plutus/internal/i18n"
@@ -378,7 +377,7 @@ func (s *addAssetScreen) suggestionLines() string {
 			line += mutedStyle.Render(fit("R$ "+tr.FormatNumber(asset.Price), 14))
 		}
 		if held := s.held(asset.Symbol); held > 0 {
-			line += faintStyle.Render(fmt.Sprintf("%s %d", tr.T(i18n.AddAssetHeld), held))
+			line += faintStyle.Render(tr.T(i18n.AddAssetHeld) + " " + tr.FormatQuantity(held))
 		}
 		b.WriteString(marker + line + "\n")
 	}
@@ -386,7 +385,7 @@ func (s *addAssetScreen) suggestionLines() string {
 }
 
 // held is how many units of symbol the user already owns.
-func (s *addAssetScreen) held(symbol string) int {
+func (s *addAssetScreen) held(symbol string) float64 {
 	want := portfolio.PriceKey(symbol)
 	for _, asset := range s.ctx.assets {
 		if portfolio.PriceKey(asset.Symbol) == want {
@@ -405,7 +404,7 @@ func (s *addAssetScreen) priceLine() string {
 		return ""
 	}
 	line := mutedStyle.Render(tr.T(i18n.AddAssetUnitPrice)+" ") +
-		textStyle.Render("R$ "+tr.FormatNumber(total/float64(quantity)))
+		textStyle.Render("R$ "+tr.FormatNumber(total/quantity))
 	if asset, ok := s.match(); ok && asset.Price > 0 {
 		line += mutedStyle.Render(" · " + tr.T(i18n.AddAssetMarket) + " R$ " + tr.FormatNumber(asset.Price))
 	}

@@ -83,6 +83,10 @@ func (s *Store) Users(ctx context.Context) ([]portfolio.User, error) {
 
 // Assets aggregates a user's transactions into current holdings.
 // An empty userID resolves to the first user in the database.
+// quantityDust is the largest remaining quantity treated as zero: decimal
+// transactions summed as floats can leave a trace after selling everything.
+const quantityDust = 1e-9
+
 func (s *Store) Assets(ctx context.Context, userID string) ([]portfolio.Asset, error) {
 	uid, err := s.resolveUserID(ctx, userID)
 	if err != nil {
@@ -148,11 +152,8 @@ func (s *Store) Assets(ctx context.Context, userID string) ([]portfolio.Asset, e
 	assets := make([]portfolio.Asset, 0, len(order))
 	for _, assetID := range order {
 		h := holdings[assetID]
-		if h.quantity <= 0 {
-			continue
-		}
-		quantity := int(math.Round(h.quantity))
-		if quantity == 0 {
+		// Sums of decimal transactions can leave dust after a full sale.
+		if h.quantity <= quantityDust {
 			continue
 		}
 		averageCost := 0.0
@@ -163,7 +164,7 @@ func (s *Store) Assets(ctx context.Context, userID string) ([]portfolio.Asset, e
 		assets = append(assets, portfolio.Asset{
 			Symbol:      h.symbol,
 			Label:       h.symbol,
-			Quantity:    quantity,
+			Quantity:    h.quantity,
 			TotalCost:   h.cost,
 			AverageCost: averageCost,
 			Class:       class,

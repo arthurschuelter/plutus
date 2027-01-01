@@ -80,6 +80,17 @@ func TestAddHandlerRecordsPurchase(t *testing.T) {
 	}
 }
 
+func TestAddHandlerAcceptsFractionalQuantity(t *testing.T) {
+	store := &fakeAddStore{}
+	rec := postAdd(NewAdd(store), `{"symbol":"IPCA+ 2032","quantity":1.35,"totalCost":4949.60}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201: %s", rec.Code, rec.Body.String())
+	}
+	if len(store.purchases) != 1 || store.purchases[0].Quantity != 1.35 {
+		t.Fatalf("purchases = %+v, want 1.35 units", store.purchases)
+	}
+}
+
 func TestAddHandlerValidation(t *testing.T) {
 	for _, body := range []string{
 		`{`,
@@ -87,7 +98,6 @@ func TestAddHandlerValidation(t *testing.T) {
 		`{"symbol":"BBAS3","quantity":0,"totalCost":100}`,
 		`{"symbol":"BBAS3","quantity":10,"totalCost":0}`,
 		`{"symbol":"BBAS3","quantity":-1,"totalCost":100}`,
-		`{"symbol":"BBAS3","quantity":1.5,"totalCost":100}`,
 	} {
 		store := &fakeAddStore{}
 		if rec := postAdd(NewAdd(store), body); rec.Code != http.StatusBadRequest {

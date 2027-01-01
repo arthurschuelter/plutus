@@ -64,7 +64,7 @@ func (s *Store) UpdateAsset(ctx context.Context, userID string, update portfolio
 		if _, err := s.db.ExecContext(ctx, `
 			INSERT INTO transactions (portfolio_id, asset_id, type, quantity, price, fee, executed_at)
 			VALUES ($1, $2, 'sell', $3, $4, 0, $5)`,
-			portfolioID, assetID, -float64(asset.Quantity), price, time.Now(),
+			portfolioID, assetID, -asset.Quantity, price, time.Now(),
 		); err != nil {
 			return nil, fmt.Errorf("insert liquidation: %w", err)
 		}
@@ -76,7 +76,7 @@ func (s *Store) UpdateAsset(ctx context.Context, userID string, update portfolio
 			return nil, portfolio.ErrInvalidAssetUpdate
 		}
 		delta := *update.Quantity - asset.Quantity
-		if delta != 0 {
+		if math.Abs(delta) > quantityDust {
 			quantityChanged = true
 			price, err := s.latestPrice(ctx, assetID, asset)
 			if err != nil {
@@ -139,7 +139,7 @@ func (s *Store) UpdateAsset(ctx context.Context, userID string, update portfolio
 		if *update.AveragePrice < 0 {
 			return nil, portfolio.ErrInvalidAssetUpdate
 		}
-		quantity := float64(asset.Quantity)
+		quantity := asset.Quantity
 		if quantity <= 0 {
 			quantity = 1
 		}
@@ -228,7 +228,7 @@ func (s *Store) latestPrice(ctx context.Context, assetID int64, asset portfolio.
 		return price, nil
 	}
 	if asset.Quantity > 0 && asset.TotalCost > 0 {
-		return asset.TotalCost / float64(asset.Quantity), nil
+		return asset.TotalCost / asset.Quantity, nil
 	}
 	return 0, nil
 }

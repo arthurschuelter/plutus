@@ -56,6 +56,28 @@ func TestFormatNumber(t *testing.T) {
 	}
 }
 
+func TestFormatQuantity(t *testing.T) {
+	en, pt := New(LocaleEN), New(LocalePTBR)
+	for _, tc := range []struct {
+		value  float64
+		en, pt string
+	}{
+		{10, "10", "10"},
+		{1500, "1,500", "1.500"},
+		{3.42, "3.42", "3,42"},
+		{0.00012345, "0.00012345", "0,00012345"},
+		{2.5000, "2.5", "2,5"},
+		{0, "0", "0"},
+	} {
+		if got := en.FormatQuantity(tc.value); got != tc.en {
+			t.Errorf("en FormatQuantity(%v) = %q, want %q", tc.value, got, tc.en)
+		}
+		if got := pt.FormatQuantity(tc.value); got != tc.pt {
+			t.Errorf("pt FormatQuantity(%v) = %q, want %q", tc.value, got, tc.pt)
+		}
+	}
+}
+
 func TestResolveExplicit(t *testing.T) {
 	t.Setenv("LANG", "pt_BR.UTF-8")
 	if got := Resolve("en"); got != LocaleEN {

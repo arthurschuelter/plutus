@@ -23,7 +23,7 @@ const (
 type Asset struct {
 	Symbol      string     `json:"symbol"`
 	Label       string     `json:"label"`
-	Quantity    int        `json:"quantity"`
+	Quantity    float64    `json:"quantity"`
 	TotalCost   float64    `json:"totalCost"`
 	AverageCost float64    `json:"averageCost"`
 	Class       AssetClass `json:"class"`
@@ -44,7 +44,7 @@ var ErrInvalidAssetUpdate = errors.New("invalid asset update")
 // portfolio.
 type AssetUpdate struct {
 	Symbol       string   `json:"symbol"`
-	Quantity     *int     `json:"quantity,omitempty"`
+	Quantity     *float64 `json:"quantity,omitempty"`
 	TotalCost    *float64 `json:"totalCost,omitempty"`
 	Price        *float64 `json:"price,omitempty"`
 	AveragePrice *float64 `json:"averagePrice,omitempty"`

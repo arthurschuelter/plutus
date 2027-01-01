@@ -131,7 +131,7 @@ func (s *allocationDetailScreen) FullHelp() [][]key.Binding {
 type allocationAssetRow struct {
 	name        string
 	group       int
-	quantity    int
+	quantity    float64
 	value       float64
 	share       float64
 	targetShare float64
@@ -233,7 +233,7 @@ func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow, width, v
 		row := rows[i]
 		line := detailCells(widths, []string{
 			"  " + row.name,
-			fmt.Sprintf("%d", row.quantity),
+			tr.FormatQuantity(row.quantity),
 			"R$ " + tr.FormatNumber(row.value),
 			tr.FormatNumber(row.share) + "%",
 			tr.FormatNumber(row.targetShare) + "%",
@@ -270,7 +270,7 @@ func (s *allocationDetailScreen) renderTotal(rows []allocationAssetRow, width in
 // was invested and the return on it.
 func (s *allocationDetailScreen) renderFocused(row allocationAssetRow) string {
 	tr := s.ctx.tr
-	math := fmt.Sprintf("%d × R$ %s = R$ %s", row.quantity, tr.FormatNumber(row.price), tr.FormatNumber(row.value))
+	math := fmt.Sprintf("%s × R$ %s = R$ %s", tr.FormatQuantity(row.quantity), tr.FormatNumber(row.price), tr.FormatNumber(row.value))
 	parts := []string{
 		strongStyle.Render(strings.TrimSpace(row.name)) + "  " + textStyle.Render(math),
 		mutedStyle.Render(tr.T(i18n.AllocationDetailInvested) + " R$ " + tr.FormatNumber(row.invested)),

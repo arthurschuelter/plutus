@@ -75,7 +75,7 @@ func (s *editAssetScreen) setAsset(asset Asset) {
 		s.input.CursorEnd()
 		s.avgInput.CursorEnd()
 	} else {
-		s.input.SetValue(strconv.Itoa(asset.Quantity))
+		s.input.SetValue(editQuantityText(asset.Quantity))
 		formatted := fmt.Sprintf("%.2f", asset.TotalCost)
 		s.avgInput.SetValue(formatted)
 		s.initialCost, _ = strconv.ParseFloat(formatted, 64)
@@ -301,11 +301,11 @@ func (s *editAssetScreen) step(direction int) {
 	if !ok {
 		current = s.asset.Quantity
 	}
-	next := float64(current) + float64(direction)*editQuantityStep
+	next := current + float64(direction)*editQuantityStep
 	if next < 0 {
 		next = 0
 	}
-	s.input.SetValue(strconv.FormatInt(int64(next), 10))
+	s.input.SetValue(editQuantityText(next))
 	s.input.CursorEnd()
 }
 
@@ -369,7 +369,7 @@ func (s *editAssetScreen) View() string {
 		b.WriteString(s.renderField(s.ctx.tr.T(i18n.EditAssetAveragePrice), s.avgInput.View(), s.focus == 1))
 		b.WriteString("\n")
 	} else {
-		b.WriteString(mutedStyle.Render(fmt.Sprintf("%s: %d", s.ctx.tr.T(i18n.EditAssetCurrentQuantity), s.asset.Quantity)) + "\n\n")
+		b.WriteString(mutedStyle.Render(s.ctx.tr.T(i18n.EditAssetCurrentQuantity)+": "+s.ctx.tr.FormatQuantity(s.asset.Quantity)) + "\n\n")
 		b.WriteString(s.renderField(s.ctx.tr.T(i18n.EditAssetQuantity), s.input.View(), s.focus == 0))
 		b.WriteString("\n")
 		b.WriteString(s.renderField(s.ctx.tr.T(i18n.EditAssetInvestedValue), s.avgInput.View(), s.focus == 1))
@@ -446,21 +446,29 @@ func fixedIncomePrice(asset Asset, symbols []cache.Symbol) float64 {
 
 func fixedIncomeAveragePrice(asset Asset) float64 {
 	if asset.Quantity > 0 {
-		return asset.TotalCost / float64(asset.Quantity)
+		return asset.TotalCost / asset.Quantity
 	}
 	return asset.AverageCost
 }
 
-func parseEditQuantity(raw string) (int, bool) {
+// parseEditQuantity reads a number of units. Decimals are allowed, with a
+// comma or a dot, because Tesouro titles and crypto are bought in fractions.
+func parseEditQuantity(raw string) (float64, bool) {
 	normalized := strings.ReplaceAll(strings.TrimSpace(raw), ",", ".")
 	value, err := strconv.ParseFloat(normalized, 64)
 	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
 		return 0, false
 	}
-	if value < 0 || value > editMaxQuantity || math.Trunc(value) != value {
+	if value < 0 || value > editMaxQuantity {
 		return 0, false
 	}
-	return int(value), true
+	return value, true
+}
+
+// editQuantityText is a quantity as typed in the input: a dot separator and
+// no trailing zeros, so it parses back to the same value.
+func editQuantityText(value float64) string {
+	return strings.TrimRight(strings.TrimRight(strconv.FormatFloat(value, 'f', 8, 64), "0"), ".")
 }
 
 func parseEditValue(raw string) (float64, bool) {

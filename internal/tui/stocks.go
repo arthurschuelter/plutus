@@ -177,7 +177,7 @@ func (r stockRow) gain() (float64, float64, bool) {
 	if !r.hasAsset || r.asset.Quantity == 0 || !r.hasPrice {
 		return 0, 0, false
 	}
-	value := r.price * float64(r.asset.Quantity)
+	value := r.price * r.asset.Quantity
 	gain := value - r.asset.TotalCost
 	pct := 0.0
 	if r.asset.TotalCost != 0 {
@@ -258,8 +258,8 @@ func (c holdingsCols) row(row stockRow, tr *i18n.Translator, selected bool) stri
 	priceStyle := textStyle
 	gainStyle := faintStyle
 	if row.hasAsset && row.asset.Quantity > 0 {
-		qty = fmt.Sprintf("%d", row.asset.Quantity)
-		avg = tr.FormatNumber(row.asset.TotalCost / float64(row.asset.Quantity))
+		qty = tr.FormatQuantity(row.asset.Quantity)
+		avg = tr.FormatNumber(row.asset.TotalCost / row.asset.Quantity)
 	}
 	if row.hasPrice {
 		price = tr.FormatNumber(row.price)
@@ -293,7 +293,7 @@ func (c holdingsCols) total(rows []stockRow, tr *i18n.Translator, width int) str
 		}
 		cost += row.asset.TotalCost
 		if row.hasPrice {
-			value += row.price * float64(row.asset.Quantity)
+			value += row.price * row.asset.Quantity
 		} else {
 			value += row.asset.TotalCost
 		}

@@ -47,7 +47,7 @@ func (s *Store) AddAsset(ctx context.Context, userID string, purchase portfolio.
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO transactions (portfolio_id, asset_id, type, quantity, price, fee, executed_at)
 		VALUES ($1, $2, 'buy', $3, $4, 0, $5)`,
-		portfolioID, assetID, float64(purchase.Quantity), price, now,
+		portfolioID, assetID, purchase.Quantity, price, now,
 	); err != nil {
 		return portfolio.KnownAsset{}, nil, fmt.Errorf("insert purchase: %w", err)
 	}

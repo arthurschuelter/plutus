@@ -13,7 +13,7 @@ func (a Asset) Value(price float64, quoted bool) float64 {
 	if a.Quantity == 0 {
 		return 0
 	}
-	qty := float64(a.Quantity)
+	qty := a.Quantity
 	if quoted && PriceKey(a.Symbol) != "" {
 		return price * qty
 	}

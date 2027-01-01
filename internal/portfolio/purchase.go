@@ -22,7 +22,7 @@ var ErrExposureRequired = errors.New("exposure required")
 // and Exposure only when that new asset is an ETF.
 type AssetPurchase struct {
 	Symbol    string          `json:"symbol"`
-	Quantity  int             `json:"quantity"`
+	Quantity  float64         `json:"quantity"`
 	TotalCost float64         `json:"totalCost"`
 	Type      string          `json:"type,omitempty"`
 	Exposure  AllocationGroup `json:"exposure,omitempty"`
@@ -38,7 +38,7 @@ func (p AssetPurchase) UnitPrice() float64 {
 	if p.Quantity <= 0 {
 		return 0
 	}
-	return p.TotalCost / float64(p.Quantity)
+	return p.TotalCost / p.Quantity
 }
 
 // KnownAsset is an asset the database knows, whether or not anyone holds it.

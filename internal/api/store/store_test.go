@@ -44,6 +44,16 @@ func TestApplyTransaction(t *testing.T) {
 	if h.quantity != 0 || h.cost != 0 {
 		t.Fatalf("after full sell: quantity=%v cost=%v", h.quantity, h.cost)
 	}
+
+	// Tesouro titles are bought in fractions; they must not be rounded.
+	applyTransaction(h, "buy", 1.35, 3666.37, 0, 0)
+	if h.quantity != 1.35 || h.quantity <= quantityDust {
+		t.Fatalf("after fractional buy: quantity=%v", h.quantity)
+	}
+	applyTransaction(h, "sell", -1.35, 3700, 0, 0)
+	if h.quantity != 0 || h.cost != 0 {
+		t.Fatalf("after full sell: quantity=%v cost=%v", h.quantity, h.cost)
+	}
 }
 
 func TestAssetClass(t *testing.T) {

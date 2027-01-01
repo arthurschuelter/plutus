@@ -244,6 +244,20 @@ func TestEditAssetTypeReplacesQuantity(t *testing.T) {
 	}
 }
 
+func TestEditAssetFractionalQuantity(t *testing.T) {
+	model, stub := newMainMenuModel(t)
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // PETR4 -> edit
+
+	for _, r := range "3,42" {
+		model = press(t, model, keyRune(r))
+	}
+	_ = press(t, model, tea.KeyMsg{Type: tea.KeyEnter})
+	if len(stub.updates) != 1 || stub.updates[0].Quantity == nil || *stub.updates[0].Quantity != 3.42 {
+		t.Fatalf("a comma decimal should save 3.42 units, updates = %+v", stub.updates)
+	}
+}
+
 func TestEditAssetInvestedValue(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
