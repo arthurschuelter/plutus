@@ -15,7 +15,7 @@ func TestAllocationGroupTargetShare(t *testing.T) {
 		{Symbol: "VALE3", Class: ClassStock, Quantity: 1, TotalCost: 300},
 		{Symbol: "ITUB4", Class: ClassStock, Quantity: 1, TotalCost: 100},
 	}
-	rows := allocationGroupAssets(assets, nil, 0, i18n.New(i18n.LocaleEN))
+	rows := allocationAssets(assets, nil, func(a Asset) bool { return groupForAsset(a) == 0 })
 	if len(rows) != 3 {
 		t.Fatalf("got %d rows, want 3", len(rows))
 	}

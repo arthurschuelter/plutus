@@ -53,6 +53,11 @@ type allocationScreen struct {
 	ctx    *appContext
 	keys   bindings
 	cursor int
+	// byType switches the screen from allocation groups (with targets) to a
+	// comparison by asset type. Screens live for the whole session, so the
+	// mode survives leaving the screen.
+	byType     bool
+	typeCursor int
 }
 
 func newAllocationScreen(ctx *appContext) *allocationScreen {
@@ -74,6 +79,9 @@ func (s *allocationScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		return s, nil
 	}
 
+	if s.byType {
+		return s, s.updateByType(keyMsg)
+	}
 	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, s.ctx.tr)
 	if len(rows) > 0 {
 		s.cursor = clamp(s.cursor, 0, len(rows)-1)
@@ -82,6 +90,8 @@ func (s *allocationScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	switch {
 	case key.Matches(keyMsg, s.keys.Quit):
 		return s, tea.Quit
+	case key.Matches(keyMsg, s.toggle()):
+		s.byType = true
 	case key.Matches(keyMsg, s.keys.Up):
 		if s.cursor > 0 {
 			s.cursor--
@@ -111,13 +121,16 @@ func (s *allocationScreen) View() string {
 	}
 
 	l := frameLayout(s.ctx)
+	if s.byType {
+		return s.viewByType(l)
+	}
 	tr := s.ctx.tr
 	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, tr)
 	cursor := clamp(s.cursor, 0, len(rows)-1)
 
-	lines := []string{allocationHeader(tr, l.mainInner)}
+	lines := []string{modeLine(tr, false), allocationHeader(tr, l.mainInner)}
 	bars := renderAllocationBars(rows, l.mainInner, cursor, true)
-	if l.mainInnerLines-len(bars)-6 > len(bars) {
+	if l.mainInnerLines-len(bars)-7 > len(bars) {
 		bars = spreadRows(bars)
 	}
 	lines = append(lines, bars...)
@@ -132,12 +145,12 @@ func (s *allocationScreen) View() string {
 }
 
 func (s *allocationScreen) ShortHelp() []key.Binding {
-	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Select, s.keys.Back, s.keys.Reload, s.keys.Quit}
+	return []key.Binding{s.toggle(), s.keys.Up, s.keys.Down, s.keys.Select, s.keys.Back, s.keys.Reload, s.keys.Quit}
 }
 
 func (s *allocationScreen) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{s.keys.Up, s.keys.Down},
+		{s.toggle(), s.keys.Up, s.keys.Down},
 		{s.keys.Select, s.keys.Back},
 		{s.keys.Reload, s.keys.Quit},
 	}
@@ -151,12 +164,7 @@ func groupForAsset(asset Asset) int {
 	if !ok {
 		return len(allocationGroups)
 	}
-	for i, group := range allocationGroups {
-		if group.targetKey == exposure {
-			return i
-		}
-	}
-	return len(allocationGroups)
+	return groupIndex(exposure)
 }
 
 func quoteIndex(symbols []cache.Symbol) map[string]cache.Symbol {

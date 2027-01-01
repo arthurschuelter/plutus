@@ -251,7 +251,9 @@ func (m *Model) reload() tea.Cmd {
 // screens that accept one, and starts any load the screen needs.
 func (m *Model) navigate(msg navigateMsg) tea.Cmd {
 	target := m.screens[msg.to]
-	if setter, ok := target.(groupSetter); ok {
+	if setter, ok := target.(typeSetter); ok && msg.byType {
+		setter.setAssetType(msg.group)
+	} else if setter, ok := target.(groupSetter); ok {
 		setter.setGroup(msg.group)
 	}
 	if msg.hasAsset {

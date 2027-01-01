@@ -22,9 +22,12 @@ const (
 )
 
 type allocationDetailScreen struct {
-	ctx    *appContext
-	keys   bindings
-	group  int
+	ctx   *appContext
+	keys  bindings
+	group int // an allocation group, or an asset type when byType is set
+	// byType lists one asset type (from the Allocation screen's By type mode)
+	// instead of one allocation group.
+	byType bool
 	cursor int
 	offset int
 }
@@ -38,11 +41,34 @@ func newAllocationDetailScreen(ctx *appContext) *allocationDetailScreen {
 
 func (s *allocationDetailScreen) Init() tea.Cmd { return nil }
 
-func (s *allocationDetailScreen) setGroup(group int) {
-	if group != s.group {
+func (s *allocationDetailScreen) setGroup(group int) { s.selectRows(group, false) }
+
+func (s *allocationDetailScreen) setAssetType(kind int) { s.selectRows(kind, true) }
+
+func (s *allocationDetailScreen) selectRows(index int, byType bool) {
+	if index != s.group || byType != s.byType {
 		s.cursor, s.offset = 0, 0
 	}
-	s.group = group
+	s.group, s.byType = index, byType
+}
+
+// includes reports whether an asset belongs to the listed group or type.
+func (s *allocationDetailScreen) includes(asset Asset) bool {
+	if s.byType {
+		return typeForAsset(asset) == s.group
+	}
+	return groupForAsset(asset) == s.group
+}
+
+func (s *allocationDetailScreen) name() string {
+	if s.byType {
+		return assetTypeName(s.ctx.tr, s.group)
+	}
+	return allocationGroupName(s.ctx.tr, s.group)
+}
+
+func (s *allocationDetailScreen) rows() []allocationAssetRow {
+	return allocationAssets(s.ctx.assets, s.ctx.symbols, s.includes)
 }
 
 func (s *allocationDetailScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
@@ -59,7 +85,7 @@ func (s *allocationDetailScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 			s.cursor--
 		}
 	case key.Matches(keyMsg, s.keys.Down):
-		rows := allocationGroupAssets(s.ctx.assets, s.ctx.symbols, s.group, s.ctx.tr)
+		rows := s.rows()
 		if s.cursor < len(rows)-1 {
 			s.cursor++
 		}
@@ -72,14 +98,14 @@ func (s *allocationDetailScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 }
 
 func (s *allocationDetailScreen) Title() string {
-	return s.ctx.tr.T(i18n.AllocationSubtitle) + " › " + allocationGroupName(s.ctx.tr, s.group)
+	return s.ctx.tr.T(i18n.AllocationSubtitle) + " › " + s.name()
 }
 
 func (s *allocationDetailScreen) View() string {
 	if line, ok := statusLine(s.ctx); ok {
 		return line
 	}
-	rows := allocationGroupAssets(s.ctx.assets, s.ctx.symbols, s.group, s.ctx.tr)
+	rows := s.rows()
 	if len(rows) == 0 {
 		return mutedStyle.Render(s.ctx.tr.T(i18n.AllocationEmpty))
 	}
@@ -107,6 +133,7 @@ func (s *allocationDetailScreen) FullHelp() [][]key.Binding {
 
 type allocationAssetRow struct {
 	name        string
+	group       int // the allocation group it counts toward; inks its marker
 	quantity    int
 	value       float64
 	share       float64
@@ -123,7 +150,9 @@ func allocationGroupName(tr *i18n.Translator, group int) string {
 	return tr.T(i18n.AllocationGroupOther)
 }
 
-func allocationGroupAssets(assets []Asset, symbols []cache.Symbol, group int, tr *i18n.Translator) []allocationAssetRow {
+// allocationAssets lists the held assets include accepts, with each one's
+// share of their total.
+func allocationAssets(assets []Asset, symbols []cache.Symbol, include func(Asset) bool) []allocationAssetRow {
 	quotes := make(map[string]cache.Symbol, len(symbols))
 	for _, symbol := range symbols {
 		quotes[strings.ToUpper(symbol.Name)] = symbol
@@ -132,7 +161,7 @@ func allocationGroupAssets(assets []Asset, symbols []cache.Symbol, group int, tr
 	rows := make([]allocationAssetRow, 0)
 	var total float64
 	for _, asset := range assets {
-		if asset.Quantity == 0 || groupForAsset(asset) != group {
+		if asset.Quantity == 0 || !include(asset) {
 			continue
 		}
 		value := portfolioAssetValue(asset, quotes)
@@ -145,6 +174,7 @@ func allocationGroupAssets(assets []Asset, symbols []cache.Symbol, group int, tr
 		}
 		rows = append(rows, allocationAssetRow{
 			name:     truncate(asset.Name(), allocationDetailAssetWidth),
+			group:    groupForAsset(asset),
 			quantity: asset.Quantity,
 			value:    value,
 			price:    price,
@@ -203,7 +233,6 @@ func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow, width, v
 		tr.T(i18n.AllocationColumnNow),
 		tr.T(i18n.AllocationColumnGoal),
 	}))}
-	color := lipgloss.NewStyle().Foreground(classColor(s.group))
 	end := min(len(rows), s.offset+visible)
 	for i := s.offset; i < end; i++ {
 		row := rows[i]
@@ -218,7 +247,7 @@ func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow, width, v
 			lines = append(lines, focusRow("›"+line[1:], width))
 			continue
 		}
-		lines = append(lines, color.Render("▌")+textStyle.Render(line[1:]))
+		lines = append(lines, lipgloss.NewStyle().Foreground(classColor(row.group)).Render("▌")+textStyle.Render(line[1:]))
 	}
 	for len(lines) < visible+1 {
 		lines = append(lines, "")

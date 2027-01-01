@@ -35,6 +35,7 @@ var screenOrder = []screenID{
 type navigateMsg struct {
 	to       screenID
 	group    int
+	byType   bool // the selection is an asset type (group holds its index)
 	asset    Asset
 	hasAsset bool
 }
@@ -43,6 +44,12 @@ type navigateMsg struct {
 // from the previous screen.
 type groupSetter interface {
 	setGroup(group int)
+}
+
+// typeSetter is implemented by screens that can show one asset type instead
+// of one allocation group.
+type typeSetter interface {
+	setAssetType(kind int)
 }
 
 // assetSetter is implemented by screens that edit a specific asset.
@@ -66,6 +73,10 @@ func navigateTo(to screenID) tea.Cmd {
 
 func navigateToGroup(to screenID, group int) tea.Cmd {
 	return func() tea.Msg { return navigateMsg{to: to, group: group} }
+}
+
+func navigateToType(to screenID, kind int) tea.Cmd {
+	return func() tea.Msg { return navigateMsg{to: to, group: kind, byType: true} }
 }
 
 func navigateToAsset(to screenID, asset Asset) tea.Cmd {

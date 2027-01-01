@@ -131,6 +131,20 @@ const (
 	AllocationDetailNoQuote       Key = "allocation.detail.no_quote"
 	AllocationColumnNow           Key = "allocation.column.now"
 	AllocationColumnGoal          Key = "allocation.column.goal"
+	AllocationModeGroup           Key = "allocation.mode.group"
+	AllocationModeType            Key = "allocation.mode.type"
+	AllocationColumnAssets        Key = "allocation.column.assets"
+	AllocationColumnReturn        Key = "allocation.column.return"
+	AllocationColumnAmount        Key = "allocation.column.amount"
+	AssetTypeETFs                 Key = "asset_type.etfs"
+	AssetTypeStocks               Key = "asset_type.stocks"
+	AssetTypeFIIs                 Key = "asset_type.fiis"
+	AssetTypeFixedIncome          Key = "asset_type.fixed_income"
+	AssetTypeTreasure             Key = "asset_type.treasure"
+	AssetTypeBDRs                 Key = "asset_type.bdrs"
+	AssetTypeCrypto               Key = "asset_type.crypto"
+	KeysByGroup                   Key = "keys.by_group"
+	KeysByType                    Key = "keys.by_type"
 	ProfileCurrent                Key = "profile.current"
 )
 
@@ -248,6 +262,20 @@ var messages = map[Locale]map[Key]string{
 		AllocationDetailNoQuote:       "no quote, valued at cost",
 		AllocationColumnNow:           "now",
 		AllocationColumnGoal:          "target",
+		AllocationModeGroup:           "By group",
+		AllocationModeType:            "By type",
+		AllocationColumnAssets:        "assets",
+		AllocationColumnReturn:        "return",
+		AllocationColumnAmount:        "value",
+		AssetTypeETFs:                 "ETFs",
+		AssetTypeStocks:               "Stocks",
+		AssetTypeFIIs:                 "FIIs",
+		AssetTypeFixedIncome:          "Fixed income",
+		AssetTypeTreasure:             "Treasure",
+		AssetTypeBDRs:                 "BDRs",
+		AssetTypeCrypto:               "Crypto",
+		KeysByGroup:                   "by group",
+		KeysByType:                    "by type",
 		ProfileCurrent:                "current",
 	},
 	LocalePTBR: {
@@ -363,6 +391,20 @@ var messages = map[Locale]map[Key]string{
 		AllocationDetailNoQuote:       "sem cotação, valorizado a custo",
 		AllocationColumnNow:           "atual",
 		AllocationColumnGoal:          "meta",
+		AllocationModeGroup:           "Por grupo",
+		AllocationModeType:            "Por tipo",
+		AllocationColumnAssets:        "ativos",
+		AllocationColumnReturn:        "resultado",
+		AllocationColumnAmount:        "valor",
+		AssetTypeETFs:                 "ETFs",
+		AssetTypeStocks:               "Ações",
+		AssetTypeFIIs:                 "FIIs",
+		AssetTypeFixedIncome:          "Renda fixa",
+		AssetTypeTreasure:             "Tesouro",
+		AssetTypeBDRs:                 "BDRs",
+		AssetTypeCrypto:               "Cripto",
+		KeysByGroup:                   "por grupo",
+		KeysByType:                    "por tipo",
 		ProfileCurrent:                "atual",
 	},
 }
