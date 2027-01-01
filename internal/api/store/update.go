@@ -72,7 +72,7 @@ func (s *Store) UpdateAsset(ctx context.Context, userID string, update portfolio
 
 	quantityChanged := false
 	if hasQuantity {
-		if *update.Quantity < 0 {
+		if *update.Quantity < 0 || (*update.Quantity > 0 && *update.Quantity < portfolio.MinQuantity) {
 			return nil, portfolio.ErrInvalidAssetUpdate
 		}
 		delta := *update.Quantity - asset.Quantity

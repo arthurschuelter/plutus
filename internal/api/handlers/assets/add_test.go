@@ -98,6 +98,7 @@ func TestAddHandlerValidation(t *testing.T) {
 		`{"symbol":"BBAS3","quantity":0,"totalCost":100}`,
 		`{"symbol":"BBAS3","quantity":10,"totalCost":0}`,
 		`{"symbol":"BBAS3","quantity":-1,"totalCost":100}`,
+		`{"symbol":"BBAS3","quantity":0.000000001,"totalCost":100}`,
 	} {
 		store := &fakeAddStore{}
 		if rec := postAdd(NewAdd(store), body); rec.Code != http.StatusBadRequest {

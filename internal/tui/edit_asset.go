@@ -459,7 +459,7 @@ func parseEditQuantity(raw string) (float64, bool) {
 	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
 		return 0, false
 	}
-	if value < 0 || value > editMaxQuantity {
+	if value < 0 || value > editMaxQuantity || (value > 0 && value < portfolio.MinQuantity) {
 		return 0, false
 	}
 	return value, true

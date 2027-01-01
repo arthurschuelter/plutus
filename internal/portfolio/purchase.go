@@ -28,9 +28,15 @@ type AssetPurchase struct {
 	Exposure  AllocationGroup `json:"exposure,omitempty"`
 }
 
-// Valid reports whether the purchase has a symbol and positive amounts.
+// MinQuantity is the smallest number of units a holding can have: eight
+// decimals, as the TUI shows them. Anything smaller would be stored but read
+// back as a sold-out holding, losing the money spent on it.
+const MinQuantity = 1e-8
+
+// Valid reports whether the purchase has a symbol, at least MinQuantity
+// units and a positive cost.
 func (p AssetPurchase) Valid() bool {
-	return strings.TrimSpace(p.Symbol) != "" && p.Quantity > 0 && p.TotalCost > 0
+	return strings.TrimSpace(p.Symbol) != "" && p.Quantity >= MinQuantity && p.TotalCost > 0
 }
 
 // UnitPrice is the price paid per unit.
