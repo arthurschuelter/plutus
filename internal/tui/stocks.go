@@ -11,18 +11,19 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Holdings table columns. The asset name takes whatever width is left; the
-// gain column shows R$ and % when the panel is wide, % only when narrow.
+// Holdings table columns. Asset, class, quantity, total and % gain always
+// show; the unit price, the R$ gain and the average price join in that
+// order while the asset name keeps holdingsNameRoom cells.
 const (
-	holdingsClassWidth    = 8 // fits "ETF·INT"
-	holdingsQtyWidth      = 6
-	holdingsPriceWidth    = 11
-	holdingsGainWide      = 22
-	holdingsGainNarrow    = 9
-	holdingsGainPctWidth  = 8 // "+123,45%"; the R$ gain fills the rest
-	holdingsMinNameWidth  = 10
-	holdingsWideThreshold = 78
-	holdingsChromeLines   = 3 // header, separator, total
+	holdingsClassWidth   = 8 // fits "ETF·INT"
+	holdingsQtyWidth     = 6
+	holdingsPriceWidth   = 11
+	holdingsGainWide     = 22
+	holdingsGainNarrow   = 9
+	holdingsGainPctWidth = 8 // "+123,45%"; the R$ gain fills the rest
+	holdingsMinNameWidth = 10
+	holdingsNameRoom     = 14
+	holdingsChromeLines  = 3 // header, separator, total
 )
 
 type stocksScreen struct {
@@ -31,6 +32,7 @@ type stocksScreen struct {
 	add    key.Binding
 	cursor int
 	offset int
+	sort   holdingsSort
 }
 
 func newStocksScreen(ctx *appContext) *stocksScreen {
@@ -44,11 +46,12 @@ func newStocksScreen(ctx *appContext) *stocksScreen {
 func (s *stocksScreen) Init() tea.Cmd { return nil }
 
 func (s *stocksScreen) Title() string {
-	title := s.ctx.tr.T(i18n.StocksSubtitle)
+	tr := s.ctx.tr
+	title := tr.T(i18n.StocksSubtitle)
 	if n := len(s.ctx.assets); n > 0 {
 		title += fmt.Sprintf(" (%d)", n)
 	}
-	return title
+	return title + " · " + fmt.Sprintf(tr.T(i18n.HoldingsSortedBy), tr.T(s.sort.label()))
 }
 
 func (s *stocksScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
@@ -57,7 +60,7 @@ func (s *stocksScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		s.cursor = clamp(s.cursor, 0, max(0, len(s.ctx.assets)-1))
 		return s, nil
 	case tea.KeyMsg:
-		rows := stockRows(s.ctx)
+		rows := sortStockRows(stockRows(s.ctx), s.sort)
 		switch {
 		case key.Matches(msg, s.keys.Quit):
 			return s, tea.Quit
@@ -67,6 +70,9 @@ func (s *stocksScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 			return s, requestReload()
 		case key.Matches(msg, s.add):
 			return s, navigateTo(screenAddAsset)
+		case key.Matches(msg, s.sortKey()):
+			s.sort = s.sort.next()
+			s.cursor, s.offset = 0, 0
 		case key.Matches(msg, s.keys.Up):
 			if s.cursor > 0 {
 				s.cursor--
@@ -92,7 +98,7 @@ func (s *stocksScreen) View() string {
 	if line, ok := statusLine(s.ctx); ok {
 		return line
 	}
-	rows := stockRows(s.ctx)
+	rows := sortStockRows(stockRows(s.ctx), s.sort)
 	if len(rows) == 0 {
 		return mutedStyle.Render(s.ctx.tr.T(i18n.StocksEmpty))
 	}
@@ -122,12 +128,12 @@ func (s *stocksScreen) View() string {
 }
 
 func (s *stocksScreen) ShortHelp() []key.Binding {
-	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Edit, s.add, s.keys.Back, s.keys.Reload, s.keys.Quit}
+	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Edit, s.add, s.sortKey(), s.keys.Back, s.keys.Reload, s.keys.Quit}
 }
 
 func (s *stocksScreen) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{s.keys.Up, s.keys.Down, s.keys.Edit, s.add},
+		{s.keys.Up, s.keys.Down, s.keys.Edit, s.add, s.sortKey()},
 		{s.keys.Back, s.keys.Reload, s.keys.Quit},
 	}
 }
@@ -177,8 +183,7 @@ func (r stockRow) gain() (float64, float64, bool) {
 	if !r.hasAsset || r.asset.Quantity == 0 || !r.hasPrice {
 		return 0, 0, false
 	}
-	value := r.price * r.asset.Quantity
-	gain := value - r.asset.TotalCost
+	gain := r.value() - r.asset.TotalCost
 	pct := 0.0
 	if r.asset.TotalCost != 0 {
 		pct = 100 * gain / r.asset.TotalCost
@@ -186,31 +191,47 @@ func (r stockRow) gain() (float64, float64, bool) {
 	return gain, pct, true
 }
 
-// holdingsCols sizes the table for the panel. Narrow panels drop the
-// average price (still shown on the edit screen) and the R$ gain so the
-// asset name keeps room.
+// value is the position's worth at the row's price.
+func (r stockRow) value() float64 { return r.price * r.asset.Quantity }
+
+// holdingsCols sizes the table for the panel. Narrow panels drop the unit
+// price, the R$ gain and the average price (all still on the edit screen)
+// so the asset name keeps room.
 type holdingsCols struct {
-	name, gain int
-	wide       bool
+	name, gain         int
+	price, amount, avg bool // unit price, R$ gain, average price
 }
 
 func holdingsColumns(width int) holdingsCols {
 	c := holdingsCols{gain: holdingsGainNarrow}
-	fixed := holdingsClassWidth + holdingsQtyWidth + holdingsPriceWidth + c.gain + 4
-	if width >= holdingsWideThreshold {
-		c.gain, c.wide = holdingsGainWide, true
-		fixed = holdingsClassWidth + holdingsQtyWidth + 2*holdingsPriceWidth + c.gain + 5
+	used := holdingsClassWidth + holdingsQtyWidth + holdingsPriceWidth + c.gain + 4
+	fits := func(extra int) bool {
+		if width-used-extra < holdingsNameRoom {
+			return false
+		}
+		used += extra
+		return true
 	}
-	c.name = max(holdingsMinNameWidth, width-fixed)
+	c.price = fits(holdingsPriceWidth + 1)
+	if c.amount = fits(holdingsGainWide - holdingsGainNarrow); c.amount {
+		c.gain = holdingsGainWide
+	}
+	c.avg = fits(holdingsPriceWidth + 1)
+	c.name = max(holdingsMinNameWidth, width-used)
 	return c
 }
 
-// join drops the average-price cell (index 3) on narrow tables.
+// join takes the cells in full order (name, class, qty, avg, price, total,
+// gain) and drops the ones that do not fit.
 func (c holdingsCols) join(sep string, cells ...string) string {
-	if !c.wide && len(cells) == 6 {
-		cells = append(cells[:3:3], cells[4:]...)
+	shown := make([]string, 0, len(cells))
+	for i, cell := range cells {
+		if (i == 3 && !c.avg) || (i == 4 && !c.price) {
+			continue
+		}
+		shown = append(shown, cell)
 	}
-	return strings.Join(cells, sep)
+	return strings.Join(shown, sep)
 }
 
 func (c holdingsCols) header(tr *i18n.Translator) string {
@@ -227,6 +248,7 @@ func (c holdingsCols) header(tr *i18n.Translator) string {
 		h(i18n.StocksColumnQty, holdingsQtyWidth, true),
 		h(i18n.StocksColumnAvgPrice, holdingsPriceWidth, true),
 		h(i18n.StocksColumnPrice, holdingsPriceWidth, true),
+		h(i18n.StocksColumnTotal, holdingsPriceWidth, true),
 		h(i18n.OverviewGain, c.gain, true),
 	))
 }
@@ -254,7 +276,7 @@ func (c holdingsCols) row(row stockRow, tr *i18n.Translator, selected bool) stri
 		nameStyle = accentStyle
 	}
 
-	qty, avg, price, gainText := "—", "—", "—", "—"
+	qty, avg, price, total, gainText := "—", "—", "—", "—", "—"
 	priceStyle := textStyle
 	gainStyle := faintStyle
 	if row.hasAsset && row.asset.Quantity > 0 {
@@ -263,6 +285,9 @@ func (c holdingsCols) row(row stockRow, tr *i18n.Translator, selected bool) stri
 	}
 	if row.hasPrice {
 		price = tr.FormatNumber(row.price)
+		if row.asset.Quantity > 0 {
+			total = tr.FormatNumber(row.value())
+		}
 		if !row.live {
 			priceStyle = mutedStyle
 		}
@@ -270,7 +295,7 @@ func (c holdingsCols) row(row stockRow, tr *i18n.Translator, selected bool) stri
 	if gain, pct, ok := row.gain(); ok {
 		gainStyle = signedStyle(gain)
 		gainText = formatPct(tr, pct)
-		if c.wide {
+		if c.amount {
 			gainText = gainCells(formatSigned(tr, gain), gainText, c.gain)
 		}
 	}
@@ -281,6 +306,7 @@ func (c holdingsCols) row(row stockRow, tr *i18n.Translator, selected bool) stri
 		cell(textStyle, qty, holdingsQtyWidth, true),
 		cell(mutedStyle, avg, holdingsPriceWidth, true),
 		cell(priceStyle, price, holdingsPriceWidth, true),
+		cell(textStyle, total, holdingsPriceWidth, true),
 		cell(gainStyle, gainText, c.gain, true),
 	)
 }
@@ -304,7 +330,7 @@ func (c holdingsCols) total(rows []stockRow, tr *i18n.Translator, width int) str
 		pct = 100 * gain / cost
 	}
 	gainText := formatPct(tr, pct)
-	if c.wide {
+	if c.amount {
 		gainText = gainCells(formatSigned(tr, gain), gainText, c.gain)
 	}
 	// The portfolio value sits beside its label, not under the unit price

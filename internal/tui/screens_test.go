@@ -122,6 +122,8 @@ func TestEditAssetQuantity(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
 
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))                   // PETR4 is last by name
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // PETR4 -> edit
 	view := model.View()
 	for _, want := range []string{"Edit asset", "PETR4", "Current quantity: 10", "Quantity: 10"} {
@@ -153,8 +155,7 @@ func TestEditAssetQuantity(t *testing.T) {
 func TestEditAssetFixedIncomeValue(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
-	model = press(t, model, keyRune('j'))
-	model = press(t, model, keyRune('j'))                   // CDB Demo row
+	// CDB Demo is first by name
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // edit
 
 	view := model.View()
@@ -187,9 +188,7 @@ func TestEditAssetFixedIncomeValue(t *testing.T) {
 func TestEditAssetTypeReplacesValue(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
-	model = press(t, model, keyRune('j'))
-	model = press(t, model, keyRune('j'))
-	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // CDB Demo -> edit
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // CDB Demo (first by name) -> edit
 
 	for _, r := range "8030" {
 		model = press(t, model, keyRune(r))
@@ -222,6 +221,8 @@ func TestEditAssetTypeReplacesValue(t *testing.T) {
 func TestEditAssetTypeReplacesQuantity(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))                   // PETR4 is last by name
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // PETR4 -> edit
 
 	for _, r := range "25" {
@@ -247,6 +248,8 @@ func TestEditAssetTypeReplacesQuantity(t *testing.T) {
 func TestEditAssetFractionalQuantity(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))                   // PETR4 is last by name
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // PETR4 -> edit
 
 	for _, r := range "3,42" {
@@ -261,6 +264,8 @@ func TestEditAssetFractionalQuantity(t *testing.T) {
 func TestEditAssetRejectsDustQuantity(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))                   // PETR4 is last by name
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // PETR4 -> edit
 
 	for _, r := range "0.000000001" {
@@ -276,6 +281,8 @@ func TestEditAssetInvestedValue(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
 
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))                   // PETR4 is last by name
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // PETR4 -> edit
 	view := model.View()
 	for _, want := range []string{"Quantity: 10", "Invested Value (R$): 100.00"} {
@@ -309,9 +316,7 @@ func TestEditAssetInvestedValue(t *testing.T) {
 func TestLiquidateFixedIncomeAsset(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
-	model = press(t, model, keyRune('j'))
-	model = press(t, model, keyRune('j'))
-	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // CDB Demo -> edit
+	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // CDB Demo (first by name) -> edit
 
 	if got := model.View(); !strings.Contains(got, "liquidate") {
 		t.Fatalf("expected liquidate option in help:\n%s", got)
@@ -344,6 +349,8 @@ func TestLiquidateFixedIncomeAsset(t *testing.T) {
 func TestEditAssetValidationAndCancel(t *testing.T) {
 	model, stub := newMainMenuModel(t)
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // menu -> stocks
+	model = press(t, model, keyRune('j'))
+	model = press(t, model, keyRune('j'))                   // PETR4 is last by name
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyEnter}) // PETR4 -> edit
 
 	model = press(t, model, keyRune('.'))

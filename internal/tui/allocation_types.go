@@ -138,22 +138,21 @@ func typeRows(assets []Asset, symbols []cache.Symbol, tr *i18n.Translator) []typ
 const typeNumsWidth = 14 + 7 + 8 + 11
 
 // allocationMode is what the Allocation screen compares: groups against
-// their targets, asset types, or single assets.
+// their targets, or asset types.
 type allocationMode int
 
 const (
 	modeByGroup allocationMode = iota
 	modeByType
-	modeByAsset
 	allocationModeCount
 )
 
 var allocationModeNames = [allocationModeCount]i18n.Key{
-	i18n.AllocationModeGroup, i18n.AllocationModeType, i18n.AllocationModeAsset,
+	i18n.AllocationModeGroup, i18n.AllocationModeType,
 }
 
 var allocationModeKeys = [allocationModeCount]i18n.Key{
-	i18n.KeysByGroup, i18n.KeysByType, i18n.KeysByAsset,
+	i18n.KeysByGroup, i18n.KeysByType,
 }
 
 func (m allocationMode) next() allocationMode { return (m + 1) % allocationModeCount }

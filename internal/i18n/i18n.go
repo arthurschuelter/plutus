@@ -138,17 +138,12 @@ const (
 	AssetTypeBDRs                 Key = "asset_type.bdrs"
 	AssetTypeCrypto               Key = "asset_type.crypto"
 	KeysByGroup                   Key = "keys.by_group"
-	AllocationModeAsset           Key = "allocation.mode.asset"
-	KeysByAsset                   Key = "keys.by_asset"
-	KeysSortByGain                Key = "keys.sort_by_gain"
-	KeysSortByShare               Key = "keys.sort_by_share"
-	AllocationSortedByShare       Key = "allocation.sorted_by_share"
-	AllocationSortedByGain        Key = "allocation.sorted_by_gain"
-	AllocationColumnGain          Key = "allocation.column.gain"
-	AllocationOverLimit           Key = "allocation.over_limit"
-	AllocationOneOverLimit        Key = "allocation.one_over_limit"
-	AllocationNoneOverLimit       Key = "allocation.none_over_limit"
-	AllocationTopGainers          Key = "allocation.top_gainers"
+	StocksColumnTotal             Key = "stocks.column.total"
+	HoldingsSortName              Key = "holdings.sort.name"
+	HoldingsSortTotal             Key = "holdings.sort.total"
+	HoldingsSortGain              Key = "holdings.sort.gain"
+	HoldingsSortGainPct           Key = "holdings.sort.gain_pct"
+	HoldingsSortedBy              Key = "holdings.sorted_by"
 	KeysByType                    Key = "keys.by_type"
 	ProfileCurrent                Key = "profile.current"
 )
@@ -280,17 +275,12 @@ var messages = map[Locale]map[Key]string{
 		AssetTypeBDRs:                 "BDRs",
 		AssetTypeCrypto:               "Crypto",
 		KeysByGroup:                   "by group",
-		AllocationModeAsset:           "By asset",
-		KeysByAsset:                   "by asset",
-		KeysSortByGain:                "sort by gain",
-		KeysSortByShare:               "sort by share",
-		AllocationSortedByShare:       "sorted by share",
-		AllocationSortedByGain:        "sorted by gain",
-		AllocationColumnGain:          "gain",
-		AllocationOverLimit:           "%d assets over the 10%% limit",
-		AllocationOneOverLimit:        "1 asset over the 10% limit",
-		AllocationNoneOverLimit:       "no asset over the 10% limit",
-		AllocationTopGainers:          "top %d gainers: %s of the total gain",
+		StocksColumnTotal:             "Total",
+		HoldingsSortName:              "name",
+		HoldingsSortTotal:             "total",
+		HoldingsSortGain:              "gain",
+		HoldingsSortGainPct:           "% gain",
+		HoldingsSortedBy:              "by %s",
 		KeysByType:                    "by type",
 		ProfileCurrent:                "current",
 	},
@@ -420,17 +410,12 @@ var messages = map[Locale]map[Key]string{
 		AssetTypeBDRs:                 "BDRs",
 		AssetTypeCrypto:               "Cripto",
 		KeysByGroup:                   "por grupo",
-		AllocationModeAsset:           "Por ativo",
-		KeysByAsset:                   "por ativo",
-		KeysSortByGain:                "ordenar por ganho",
-		KeysSortByShare:               "ordenar por fatia",
-		AllocationSortedByShare:       "por fatia",
-		AllocationSortedByGain:        "por ganho",
-		AllocationColumnGain:          "ganho",
-		AllocationOverLimit:           "%d ativos acima do limite de 10%%",
-		AllocationOneOverLimit:        "1 ativo acima do limite de 10%",
-		AllocationNoneOverLimit:       "nenhum ativo acima do limite de 10%",
-		AllocationTopGainers:          "%d maiores ganhos: %s do ganho total",
+		StocksColumnTotal:             "Total",
+		HoldingsSortName:              "nome",
+		HoldingsSortTotal:             "total",
+		HoldingsSortGain:              "ganho",
+		HoldingsSortGainPct:           "% de ganho",
+		HoldingsSortedBy:              "por %s",
 		KeysByType:                    "por tipo",
 		ProfileCurrent:                "atual",
 	},
