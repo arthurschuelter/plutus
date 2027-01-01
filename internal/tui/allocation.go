@@ -53,9 +53,8 @@ type allocationScreen struct {
 	ctx    *appContext
 	keys   bindings
 	cursor int
-	// byType switches the screen from allocation groups (with targets) to a
-	// comparison by asset type. Screens live for the whole session, so the
-	// mode survives leaving the screen.
+	// byType shows the comparison by asset type instead of the allocation
+	// groups and their targets.
 	byType     bool
 	typeCursor int
 }
@@ -79,30 +78,37 @@ func (s *allocationScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		return s, nil
 	}
 
+	groups := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, s.ctx.tr)
+	var types []typeRow
+	cursor, count := &s.cursor, len(groups)
 	if s.byType {
-		return s, s.updateByType(keyMsg)
+		types = typeRows(s.ctx.assets, s.ctx.symbols, s.ctx.tr)
+		cursor, count = &s.typeCursor, len(types)
 	}
-	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, s.ctx.tr)
-	if len(rows) > 0 {
-		s.cursor = clamp(s.cursor, 0, len(rows)-1)
+	if count > 0 {
+		*cursor = clamp(*cursor, 0, count-1)
 	}
 
 	switch {
 	case key.Matches(keyMsg, s.keys.Quit):
 		return s, tea.Quit
 	case key.Matches(keyMsg, s.toggle()):
-		s.byType = true
+		s.byType = !s.byType
 	case key.Matches(keyMsg, s.keys.Up):
-		if s.cursor > 0 {
-			s.cursor--
+		if *cursor > 0 {
+			*cursor--
 		}
 	case key.Matches(keyMsg, s.keys.Down):
-		if s.cursor < len(rows)-1 {
-			s.cursor++
+		if *cursor < count-1 {
+			*cursor++
 		}
 	case key.Matches(keyMsg, s.keys.Select):
-		if len(rows) > 0 {
-			return s, navigateToGroup(screenAllocationDetail, rows[s.cursor].group)
+		switch {
+		case count == 0:
+		case s.byType:
+			return s, navigateToType(screenAllocationDetail, types[*cursor].kind)
+		default:
+			return s, navigateToGroup(screenAllocationDetail, groups[*cursor].group)
 		}
 	case key.Matches(keyMsg, s.keys.Back):
 		return s, navigateTo(screenMainMenu)
@@ -261,11 +267,17 @@ func clamp(value, low, high int) int {
 // allocationScale is the share that fills a whole bar: the largest share or
 // target rounded up to ten, so bars stay comparable within one view.
 func allocationScale(rows []allocationRow) float64 {
-	top := 10.0
+	top := 0.0
 	for _, row := range rows {
 		top = math.Max(top, math.Max(row.share, row.target))
 	}
-	return math.Min(100, math.Ceil(top/10)*10)
+	return barScale(top)
+}
+
+// barScale rounds the largest share in a view up to ten (at least 10%, at
+// most 100%) so that share fills a whole bar.
+func barScale(top float64) float64 {
+	return math.Min(100, math.Ceil(math.Max(10, top)/10)*10)
 }
 
 func allocationBarWidth(width int) int {

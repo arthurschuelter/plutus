@@ -22,11 +22,9 @@ const (
 )
 
 type allocationDetailScreen struct {
-	ctx   *appContext
-	keys  bindings
-	group int // an allocation group, or an asset type when byType is set
-	// byType lists one asset type (from the Allocation screen's By type mode)
-	// instead of one allocation group.
+	ctx    *appContext
+	keys   bindings
+	index  int // into allocationGroups, or assetTypes when byType
 	byType bool
 	cursor int
 	offset int
@@ -46,25 +44,24 @@ func (s *allocationDetailScreen) setGroup(group int) { s.selectRows(group, false
 func (s *allocationDetailScreen) setAssetType(kind int) { s.selectRows(kind, true) }
 
 func (s *allocationDetailScreen) selectRows(index int, byType bool) {
-	if index != s.group || byType != s.byType {
+	if index != s.index || byType != s.byType {
 		s.cursor, s.offset = 0, 0
 	}
-	s.group, s.byType = index, byType
+	s.index, s.byType = index, byType
 }
 
-// includes reports whether an asset belongs to the listed group or type.
 func (s *allocationDetailScreen) includes(asset Asset) bool {
 	if s.byType {
-		return typeForAsset(asset) == s.group
+		return typeForAsset(asset) == s.index
 	}
-	return groupForAsset(asset) == s.group
+	return groupForAsset(asset) == s.index
 }
 
 func (s *allocationDetailScreen) name() string {
 	if s.byType {
-		return assetTypeName(s.ctx.tr, s.group)
+		return assetTypeName(s.ctx.tr, s.index)
 	}
-	return allocationGroupName(s.ctx.tr, s.group)
+	return allocationGroupName(s.ctx.tr, s.index)
 }
 
 func (s *allocationDetailScreen) rows() []allocationAssetRow {
@@ -133,7 +130,7 @@ func (s *allocationDetailScreen) FullHelp() [][]key.Binding {
 
 type allocationAssetRow struct {
 	name        string
-	group       int // the allocation group it counts toward; inks its marker
+	group       int
 	quantity    int
 	value       float64
 	share       float64
@@ -150,8 +147,6 @@ func allocationGroupName(tr *i18n.Translator, group int) string {
 	return tr.T(i18n.AllocationGroupOther)
 }
 
-// allocationAssets lists the held assets include accepts, with each one's
-// share of their total.
 func allocationAssets(assets []Asset, symbols []cache.Symbol, include func(Asset) bool) []allocationAssetRow {
 	quotes := make(map[string]cache.Symbol, len(symbols))
 	for _, symbol := range symbols {

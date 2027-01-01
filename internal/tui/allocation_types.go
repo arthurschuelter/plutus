@@ -10,7 +10,6 @@ import (
 	"github.com/arthurschuelter/plutus/internal/i18n"
 	"github.com/arthurschuelter/plutus/internal/portfolio"
 	"github.com/charmbracelet/bubbles/key"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
 
@@ -147,36 +146,6 @@ func (s *allocationScreen) toggle() key.Binding {
 	return key.NewBinding(key.WithKeys("t"), key.WithHelp("t", s.ctx.tr.T(next)))
 }
 
-func (s *allocationScreen) updateByType(keyMsg tea.KeyMsg) tea.Cmd {
-	rows := typeRows(s.ctx.assets, s.ctx.symbols, s.ctx.tr)
-	if len(rows) > 0 {
-		s.typeCursor = clamp(s.typeCursor, 0, len(rows)-1)
-	}
-	switch {
-	case key.Matches(keyMsg, s.keys.Quit):
-		return tea.Quit
-	case key.Matches(keyMsg, s.toggle()):
-		s.byType = false
-	case key.Matches(keyMsg, s.keys.Up):
-		if s.typeCursor > 0 {
-			s.typeCursor--
-		}
-	case key.Matches(keyMsg, s.keys.Down):
-		if s.typeCursor < len(rows)-1 {
-			s.typeCursor++
-		}
-	case key.Matches(keyMsg, s.keys.Select):
-		if len(rows) > 0 {
-			return navigateToType(screenAllocationDetail, rows[s.typeCursor].kind)
-		}
-	case key.Matches(keyMsg, s.keys.Back):
-		return navigateTo(screenMainMenu)
-	case key.Matches(keyMsg, s.keys.Reload):
-		return requestReload()
-	}
-	return nil
-}
-
 // modeLine names both modes and marks the active one, so the view is never
 // ambiguous.
 func modeLine(tr *i18n.Translator, byType bool) string {
@@ -215,11 +184,11 @@ func typeBarWidth(width int) int {
 // renderTypeBars draws one bar per type, split into the banknote inks of the
 // groups its money counts toward, biggest segment first.
 func renderTypeBars(rows []typeRow, barWidth, cursor int, tr *i18n.Translator) []string {
-	top := 10.0
+	top := 0.0
 	for _, row := range rows {
 		top = math.Max(top, row.share)
 	}
-	scale := math.Min(100, math.Ceil(top/10)*10)
+	scale := barScale(top)
 
 	lines := make([]string, 0, len(rows))
 	for i, row := range rows {
@@ -244,7 +213,6 @@ func typeBar(row typeRow, width int, scale float64) string {
 			break
 		}
 		acc += seg.value
-		// The segment ends where its running share of the portfolio does.
 		share := row.share * acc / row.value
 		end := clamp(int(math.Round(float64(width)*share/scale)), used, width)
 		b.WriteString(lipgloss.NewStyle().Foreground(classColor(seg.group)).Render(strings.Repeat("█", end-used)))

@@ -46,8 +46,6 @@ type groupSetter interface {
 	setGroup(group int)
 }
 
-// typeSetter is implemented by screens that can show one asset type instead
-// of one allocation group.
 type typeSetter interface {
 	setAssetType(kind int)
 }
