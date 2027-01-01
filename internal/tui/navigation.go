@@ -46,6 +46,12 @@ type groupSetter interface {
 	setGroup(group int)
 }
 
+// originSetter is implemented by screens that return to whichever screen
+// opened them.
+type originSetter interface {
+	setOrigin(from screenID)
+}
+
 type typeSetter interface {
 	setAssetType(kind int)
 }

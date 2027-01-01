@@ -137,35 +137,60 @@ func typeRows(assets []Asset, symbols []cache.Symbol, tr *i18n.Translator) []typ
 // typeNumsWidth is the value, share, asset count and return columns.
 const typeNumsWidth = 14 + 7 + 8 + 11
 
-// toggle is the key that switches modes; its help names the mode it opens.
-func (s *allocationScreen) toggle() key.Binding {
-	next := i18n.KeysByType
-	if s.byType {
-		next = i18n.KeysByGroup
-	}
-	return key.NewBinding(key.WithKeys("t"), key.WithHelp("t", s.ctx.tr.T(next)))
+// allocationMode is what the Allocation screen compares: groups against
+// their targets, asset types, or single assets.
+type allocationMode int
+
+const (
+	modeByGroup allocationMode = iota
+	modeByType
+	modeByAsset
+	allocationModeCount
+)
+
+var allocationModeNames = [allocationModeCount]i18n.Key{
+	i18n.AllocationModeGroup, i18n.AllocationModeType, i18n.AllocationModeAsset,
 }
 
-// modeLine names both modes and marks the active one, so the view is never
-// ambiguous.
-func modeLine(tr *i18n.Translator, byType bool) string {
-	group, kind := tr.T(i18n.AllocationModeGroup), tr.T(i18n.AllocationModeType)
-	if byType {
-		return mutedStyle.Render("  "+group+"  ") + "  " + accentStyle.Render("‹ "+kind+" ›")
+var allocationModeKeys = [allocationModeCount]i18n.Key{
+	i18n.KeysByGroup, i18n.KeysByType, i18n.KeysByAsset,
+}
+
+func (m allocationMode) next() allocationMode { return (m + 1) % allocationModeCount }
+
+// toggle is the key that cycles modes; its help names the mode it opens.
+func (s *allocationScreen) toggle() key.Binding {
+	return key.NewBinding(key.WithKeys("t"), key.WithHelp("t", s.ctx.tr.T(allocationModeKeys[s.mode.next()])))
+}
+
+// modeLine names every mode and marks the active one, so the view is never
+// ambiguous. When that does not fit, only the active mode is named.
+func modeLine(tr *i18n.Translator, active allocationMode, width int) string {
+	activeName := accentStyle.Render("‹ " + tr.T(allocationModeNames[active]) + " ›")
+	parts := make([]string, 0, allocationModeCount)
+	for m := range allocationModeCount {
+		if m == active {
+			parts = append(parts, activeName)
+			continue
+		}
+		parts = append(parts, mutedStyle.Render("  "+tr.T(allocationModeNames[m])+"  "))
 	}
-	return accentStyle.Render("‹ "+group+" ›") + "  " + mutedStyle.Render("  "+kind+"  ")
+	if line := strings.Join(parts, "  "); lipgloss.Width(line) <= width {
+		return line
+	}
+	return activeName
 }
 
 func (s *allocationScreen) viewByType(l layout) string {
 	tr := s.ctx.tr
 	rows := typeRows(s.ctx.assets, s.ctx.symbols, tr)
 	if len(rows) == 0 {
-		return modeLine(tr, true) + "\n" + mutedStyle.Render(tr.T(i18n.AllocationEmpty))
+		return modeLine(tr, modeByType, l.mainInner) + "\n" + mutedStyle.Render(tr.T(i18n.AllocationEmpty))
 	}
 	cursor := clamp(s.typeCursor, 0, len(rows)-1)
 	barWidth := typeBarWidth(l.mainInner)
 
-	lines := []string{modeLine(tr, true), mutedStyle.Render(fit("", allocationNameWidth+barWidth+2) +
+	lines := []string{modeLine(tr, modeByType, l.mainInner), mutedStyle.Render(fit("", allocationNameWidth+barWidth+2) +
 		padLeft(tr.T(i18n.AllocationColumnAmount), 14) + padLeft(tr.T(i18n.AllocationColumnNow), 7) +
 		padLeft(tr.T(i18n.AllocationColumnAssets), 8) + padLeft(tr.T(i18n.AllocationColumnReturn), 11))}
 	bars := renderTypeBars(rows, barWidth, cursor, tr)

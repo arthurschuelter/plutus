@@ -1,11 +1,6 @@
 // Package i18n provides lightweight localization for the Plutus TUI.
 package i18n
 
-import (
-	"os"
-	"strings"
-)
-
 // Locale identifies a supported language.
 type Locale string
 
@@ -143,6 +138,17 @@ const (
 	AssetTypeBDRs                 Key = "asset_type.bdrs"
 	AssetTypeCrypto               Key = "asset_type.crypto"
 	KeysByGroup                   Key = "keys.by_group"
+	AllocationModeAsset           Key = "allocation.mode.asset"
+	KeysByAsset                   Key = "keys.by_asset"
+	KeysSortByGain                Key = "keys.sort_by_gain"
+	KeysSortByShare               Key = "keys.sort_by_share"
+	AllocationSortedByShare       Key = "allocation.sorted_by_share"
+	AllocationSortedByGain        Key = "allocation.sorted_by_gain"
+	AllocationColumnGain          Key = "allocation.column.gain"
+	AllocationOverLimit           Key = "allocation.over_limit"
+	AllocationOneOverLimit        Key = "allocation.one_over_limit"
+	AllocationNoneOverLimit       Key = "allocation.none_over_limit"
+	AllocationTopGainers          Key = "allocation.top_gainers"
 	KeysByType                    Key = "keys.by_type"
 	ProfileCurrent                Key = "profile.current"
 )
@@ -274,6 +280,17 @@ var messages = map[Locale]map[Key]string{
 		AssetTypeBDRs:                 "BDRs",
 		AssetTypeCrypto:               "Crypto",
 		KeysByGroup:                   "by group",
+		AllocationModeAsset:           "By asset",
+		KeysByAsset:                   "by asset",
+		KeysSortByGain:                "sort by gain",
+		KeysSortByShare:               "sort by share",
+		AllocationSortedByShare:       "sorted by share",
+		AllocationSortedByGain:        "sorted by gain",
+		AllocationColumnGain:          "gain",
+		AllocationOverLimit:           "%d assets over the 10%% limit",
+		AllocationOneOverLimit:        "1 asset over the 10% limit",
+		AllocationNoneOverLimit:       "no asset over the 10% limit",
+		AllocationTopGainers:          "top %d gainers: %s of the total gain",
 		KeysByType:                    "by type",
 		ProfileCurrent:                "current",
 	},
@@ -403,84 +420,18 @@ var messages = map[Locale]map[Key]string{
 		AssetTypeBDRs:                 "BDRs",
 		AssetTypeCrypto:               "Cripto",
 		KeysByGroup:                   "por grupo",
+		AllocationModeAsset:           "Por ativo",
+		KeysByAsset:                   "por ativo",
+		KeysSortByGain:                "ordenar por ganho",
+		KeysSortByShare:               "ordenar por fatia",
+		AllocationSortedByShare:       "por fatia",
+		AllocationSortedByGain:        "por ganho",
+		AllocationColumnGain:          "ganho",
+		AllocationOverLimit:           "%d ativos acima do limite de 10%%",
+		AllocationOneOverLimit:        "1 ativo acima do limite de 10%",
+		AllocationNoneOverLimit:       "nenhum ativo acima do limite de 10%",
+		AllocationTopGainers:          "%d maiores ganhos: %s do ganho total",
 		KeysByType:                    "por tipo",
 		ProfileCurrent:                "atual",
 	},
-}
-
-type numberFormat struct {
-	thousands string
-	decimal   string
-}
-
-var numberFormats = map[Locale]numberFormat{
-	LocaleEN:   {thousands: ",", decimal: "."},
-	LocalePTBR: {thousands: ".", decimal: ","},
-}
-
-// Translator resolves localized strings and formats values for a locale.
-type Translator struct {
-	locale Locale
-}
-
-// New creates a Translator for the given locale, falling back to English.
-func New(locale Locale) *Translator {
-	if _, ok := messages[locale]; !ok {
-		locale = LocaleEN
-	}
-	return &Translator{locale: locale}
-}
-
-// Locale returns the active locale.
-func (t *Translator) Locale() Locale {
-	return t.locale
-}
-
-// T returns the translation for key in the active locale.
-func (t *Translator) T(key Key) string {
-	if t != nil {
-		if msg, ok := messages[t.locale][key]; ok {
-			return msg
-		}
-	}
-	if msg, ok := messages[LocaleEN][key]; ok {
-		return msg
-	}
-	return string(key)
-}
-
-func ParseLocale(tag string) (Locale, bool) {
-	normalized := strings.ToLower(strings.TrimSpace(tag))
-	normalized = strings.ReplaceAll(normalized, "_", "-")
-	switch {
-	case normalized == "pt" || strings.HasPrefix(normalized, "pt-"):
-		return LocalePTBR, true
-	case normalized == "en" || strings.HasPrefix(normalized, "en-"):
-		return LocaleEN, true
-	default:
-		return "", false
-	}
-}
-
-func DetectLocale() Locale {
-	for _, name := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
-		value := strings.TrimSpace(os.Getenv(name))
-		if value == "" {
-			continue
-		}
-		if locale, ok := ParseLocale(value); ok {
-			return locale
-		}
-		return LocaleEN
-	}
-	return LocaleEN
-}
-
-func Resolve(tag string) Locale {
-	if strings.TrimSpace(tag) != "" {
-		if locale, ok := ParseLocale(tag); ok {
-			return locale
-		}
-	}
-	return DetectLocale()
 }

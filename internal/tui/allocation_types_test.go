@@ -132,13 +132,8 @@ func TestAllocationTogglesBetweenGroupAndType(t *testing.T) {
 	if strings.Contains(byType, "target") || strings.Contains(byType, "FIIs") {
 		t.Errorf("By type shows no targets and no empty types:\n%s", byType)
 	}
-	if !hasHelp(s.ShortHelp(), "t", "by group") {
-		t.Errorf("By type help should offer t → by group: %v", s.ShortHelp())
-	}
-
-	s.Update(keyRune('t'))
-	if again := ansi.Strip(s.View()); again != byGroup {
-		t.Errorf("toggling back should restore the group view unchanged:\n%s\n---\n%s", again, byGroup)
+	if !hasHelp(s.ShortHelp(), "t", "by asset") {
+		t.Errorf("By type help should offer t → by asset: %v", s.ShortHelp())
 	}
 }
 

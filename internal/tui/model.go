@@ -260,6 +260,9 @@ func (m *Model) navigate(msg navigateMsg) tea.Cmd {
 		if setter, ok := target.(assetSetter); ok {
 			setter.setAsset(msg.asset)
 		}
+		if setter, ok := target.(originSetter); ok {
+			setter.setOrigin(m.screen)
+		}
 	}
 	if setter, ok := target.(profileSetter); ok {
 		setter.setProfile(m.ctx.profile)

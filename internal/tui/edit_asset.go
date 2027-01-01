@@ -37,10 +37,13 @@ type editAssetScreen struct {
 	saving           bool
 	liquidateConfirm bool
 	err              error
+	// returnTo is the screen that opened this one; esc and save go back there.
+	returnTo screenID
 }
 
 func newEditAssetScreen(ctx *appContext) *editAssetScreen {
 	return &editAssetScreen{
+		returnTo: screenStocks,
 		ctx:      ctx,
 		keys:     newBindings(ctx.tr),
 		input:    newEditInput(),
@@ -58,6 +61,8 @@ func newEditInput() textinput.Model {
 }
 
 func (s *editAssetScreen) Init() tea.Cmd { return nil }
+
+func (s *editAssetScreen) setOrigin(from screenID) { s.returnTo = from }
 
 func (s *editAssetScreen) setAsset(asset Asset) {
 	s.asset = asset
@@ -95,7 +100,7 @@ func (s *editAssetScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 			s.focusInput()
 			return s, nil
 		}
-		return s, tea.Batch(navigateTo(screenStocks), fetchSymbols(s.ctx.apiURL))
+		return s, tea.Batch(navigateTo(s.returnTo), fetchSymbols(s.ctx.apiURL))
 	case tea.WindowSizeMsg:
 		return s, nil
 	case tea.KeyMsg:
@@ -121,7 +126,7 @@ func (s *editAssetScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		}
 		switch msg.String() {
 		case "esc":
-			return s, navigateTo(screenStocks)
+			return s, navigateTo(s.returnTo)
 		case "ctrl+c":
 			return s, tea.Quit
 		case "enter":

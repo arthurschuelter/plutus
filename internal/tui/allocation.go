@@ -50,13 +50,15 @@ type allocationRow struct {
 }
 
 type allocationScreen struct {
-	ctx    *appContext
-	keys   bindings
-	cursor int
-	// byType shows the comparison by asset type instead of the allocation
-	// groups and their targets.
-	byType     bool
-	typeCursor int
+	ctx  *appContext
+	keys bindings
+	mode allocationMode
+	// Each mode keeps its own cursor, so switching back lands where you were.
+	cursor      int
+	typeCursor  int
+	assetCursor int
+	assetOffset int
+	assetSort   assetSort
 }
 
 func newAllocationScreen(ctx *appContext) *allocationScreen {
@@ -80,10 +82,15 @@ func (s *allocationScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 
 	groups := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, s.ctx.tr)
 	var types []typeRow
+	var assets []assetRow
 	cursor, count := &s.cursor, len(groups)
-	if s.byType {
+	switch s.mode {
+	case modeByType:
 		types = typeRows(s.ctx.assets, s.ctx.symbols, s.ctx.tr)
 		cursor, count = &s.typeCursor, len(types)
+	case modeByAsset:
+		assets = assetRows(s.ctx.assets, s.ctx.symbols, s.assetSort)
+		cursor, count = &s.assetCursor, len(assets)
 	}
 	if count > 0 {
 		*cursor = clamp(*cursor, 0, count-1)
@@ -93,7 +100,10 @@ func (s *allocationScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	case key.Matches(keyMsg, s.keys.Quit):
 		return s, tea.Quit
 	case key.Matches(keyMsg, s.toggle()):
-		s.byType = !s.byType
+		s.mode = s.mode.next()
+	case s.mode == modeByAsset && key.Matches(keyMsg, s.sortKey()):
+		s.assetSort = 1 - s.assetSort
+		s.assetCursor, s.assetOffset = 0, 0
 	case key.Matches(keyMsg, s.keys.Up):
 		if *cursor > 0 {
 			*cursor--
@@ -105,8 +115,10 @@ func (s *allocationScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	case key.Matches(keyMsg, s.keys.Select):
 		switch {
 		case count == 0:
-		case s.byType:
+		case s.mode == modeByType:
 			return s, navigateToType(screenAllocationDetail, types[*cursor].kind)
+		case s.mode == modeByAsset:
+			return s, navigateToAsset(screenEditAsset, assets[*cursor].asset)
 		default:
 			return s, navigateToGroup(screenAllocationDetail, groups[*cursor].group)
 		}
@@ -127,14 +139,17 @@ func (s *allocationScreen) View() string {
 	}
 
 	l := frameLayout(s.ctx)
-	if s.byType {
+	switch s.mode {
+	case modeByType:
 		return s.viewByType(l)
+	case modeByAsset:
+		return s.viewByAsset(l)
 	}
 	tr := s.ctx.tr
 	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, tr)
 	cursor := clamp(s.cursor, 0, len(rows)-1)
 
-	lines := []string{modeLine(tr, false), allocationHeader(tr, l.mainInner)}
+	lines := []string{modeLine(tr, modeByGroup, l.mainInner), allocationHeader(tr, l.mainInner)}
 	bars := renderAllocationBars(rows, l.mainInner, cursor, true)
 	if l.mainInnerLines-len(bars)-7 > len(bars) {
 		bars = spreadRows(bars)
@@ -151,12 +166,21 @@ func (s *allocationScreen) View() string {
 }
 
 func (s *allocationScreen) ShortHelp() []key.Binding {
-	return []key.Binding{s.toggle(), s.keys.Up, s.keys.Down, s.keys.Select, s.keys.Back, s.keys.Reload, s.keys.Quit}
+	return append(s.modeKeys(), s.keys.Up, s.keys.Down, s.keys.Select, s.keys.Back, s.keys.Reload, s.keys.Quit)
+}
+
+// modeKeys are the mode toggle and, in By asset, the sort key.
+func (s *allocationScreen) modeKeys() []key.Binding {
+	if s.mode == modeByAsset {
+		return []key.Binding{s.toggle(), s.sortKey()}
+	}
+	return []key.Binding{s.toggle()}
 }
 
 func (s *allocationScreen) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
-		{s.toggle(), s.keys.Up, s.keys.Down},
+		s.modeKeys(),
+		{s.keys.Up, s.keys.Down},
 		{s.keys.Select, s.keys.Back},
 		{s.keys.Reload, s.keys.Quit},
 	}
