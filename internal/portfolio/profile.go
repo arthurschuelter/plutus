@@ -1,6 +1,9 @@
 package portfolio
 
-import "errors"
+import (
+	"errors"
+	"math"
+)
 
 // Profile identifies an investor profile used to define allocation targets.
 type Profile string
@@ -9,14 +12,26 @@ const (
 	ProfileConservative Profile = "conservative"
 	ProfileBalanced     Profile = "balanced"
 	ProfileAggressive   Profile = "aggressive"
+	// ProfileCustom uses targets the user set, stored with the user.
+	ProfileCustom Profile = "custom"
 )
 
-// Profiles lists the available investor profiles in display order.
-var Profiles = []Profile{
+// FixedProfiles are the profiles whose targets are set in code.
+var FixedProfiles = []Profile{
 	ProfileConservative,
 	ProfileBalanced,
 	ProfileAggressive,
 }
+
+// Profiles lists the available investor profiles in display order.
+var Profiles = append(append([]Profile{}, FixedProfiles...), ProfileCustom)
+
+// Targets maps each allocation group to its target percentage.
+type Targets map[AllocationGroup]float64
+
+// ErrInvalidTargets indicates custom targets that are not six known groups
+// with whole percentages from 0 to 100 adding up to 100.
+var ErrInvalidTargets = errors.New("invalid targets")
 
 // ErrInvalidProfile indicates that a profile is not one of the supported
 // investor profiles.
@@ -127,6 +142,41 @@ var profileTargets = map[Profile]map[AllocationGroup]float64{
 		AllocationGroupInternational: 27,
 		AllocationGroupCrypto:        5,
 	},
+}
+
+// TargetsFor returns a copy of the targets a profile uses: its fixed table,
+// or for the custom profile the user's own set (balanced when there is none).
+func TargetsFor(profile Profile, custom Targets) Targets {
+	source := profileTargets[ProfileBalanced]
+	switch {
+	case profile == ProfileCustom && len(custom) > 0:
+		source = custom
+	case profile != ProfileCustom:
+		if fixed, ok := profileTargets[profile]; ok {
+			source = fixed
+		}
+	}
+	out := make(Targets, len(source))
+	for group, target := range source {
+		out[group] = target
+	}
+	return out
+}
+
+// ValidTargets reports whether targets name every allocation group and no
+// other, each a whole percentage from 0 to 100, adding up to 100.
+func ValidTargets(targets Targets) bool {
+	if len(targets) != len(AllocationGroups) {
+		return false
+	}
+	var total float64
+	for group, target := range targets {
+		if !ValidAllocationGroup(group) || target < 0 || target > 100 || target != math.Trunc(target) {
+			return false
+		}
+		total += target
+	}
+	return total == 100
 }
 
 // ProfileTarget returns the target percentage for a group under a profile.

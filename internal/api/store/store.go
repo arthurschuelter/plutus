@@ -53,7 +53,7 @@ func (s *Store) Close() error {
 // Users returns the configured users. Since the schema only stores email,
 // the email is exposed as the display name.
 func (s *Store) Users(ctx context.Context) ([]portfolio.User, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id, email, profile FROM users ORDER BY id")
+	rows, err := s.db.QueryContext(ctx, "SELECT id, email, profile, custom_targets FROM users ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("query users: %w", err)
 	}
@@ -65,15 +65,16 @@ func (s *Store) Users(ctx context.Context) ([]portfolio.User, error) {
 			id      int64
 			email   string
 			profile string
+			targets []byte
 		)
-		if err := rows.Scan(&id, &email, &profile); err != nil {
+		if err := rows.Scan(&id, &email, &profile, &targets); err != nil {
 			return nil, fmt.Errorf("scan user: %w", err)
 		}
-		users = append(users, portfolio.User{
-			ID:      strconv.FormatInt(id, 10),
-			Name:    email,
-			Profile: portfolio.NormalizeProfile(portfolio.Profile(profile)),
-		})
+		user, err := userFromRow(id, email, profile, targets)
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, user)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate users: %w", err)

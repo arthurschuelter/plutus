@@ -17,7 +17,7 @@ import (
 type Store interface {
 	Assets(ctx context.Context, userID string) ([]portfolio.Asset, error)
 	Users(ctx context.Context) ([]portfolio.User, error)
-	UpdateUserProfile(ctx context.Context, userID string, profile portfolio.Profile) (portfolio.User, error)
+	UpdateUserProfile(ctx context.Context, userID string, profile portfolio.Profile, targets portfolio.Targets) (portfolio.User, error)
 	UpdateAsset(ctx context.Context, userID string, update portfolio.AssetUpdate) ([]portfolio.Asset, error)
 	AddAsset(ctx context.Context, userID string, purchase portfolio.AssetPurchase) (portfolio.KnownAsset, []portfolio.Asset, error)
 	KnownAssets(ctx context.Context) ([]portfolio.KnownAsset, error)

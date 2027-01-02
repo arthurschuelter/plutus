@@ -10,4 +10,7 @@ type User struct {
 	ID      string  `json:"id"`
 	Name    string  `json:"name"`
 	Profile Profile `json:"profile"`
+	// CustomTargets are the user's own targets, used when Profile is
+	// ProfileCustom and kept while another profile is active.
+	CustomTargets Targets `json:"customTargets,omitempty"`
 }

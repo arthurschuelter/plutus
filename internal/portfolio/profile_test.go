@@ -30,7 +30,7 @@ func TestProfileTargetsSumTo100(t *testing.T) {
 		ProfileBalanced:     3,
 		ProfileAggressive:   5,
 	}
-	for _, profile := range Profiles {
+	for _, profile := range FixedProfiles {
 		var total float64
 		for _, group := range groups {
 			target := ProfileTarget(profile, group)
@@ -96,6 +96,64 @@ func TestExposure(t *testing.T) {
 		got, ok := Exposure(tc.class, tc.stored)
 		if got != tc.want || ok != tc.ok {
 			t.Errorf("Exposure(%s, %q) = (%q, %v), want (%q, %v)", tc.class, tc.stored, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+func TestTargetsFor(t *testing.T) {
+	custom := Targets{
+		AllocationGroupStocks: 50, AllocationGroupFIIs: 10, AllocationGroupFixedIncome: 10,
+		AllocationGroupTreasure: 10, AllocationGroupInternational: 15, AllocationGroupCrypto: 5,
+	}
+	if got := TargetsFor(ProfileCustom, custom); got[AllocationGroupStocks] != 50 {
+		t.Errorf("custom targets = %v, want the stored set", got)
+	}
+	if got := TargetsFor(ProfileCustom, nil); got[AllocationGroupStocks] != 29 {
+		t.Errorf("custom without targets = %v, want balanced", got)
+	}
+	if got := TargetsFor(ProfileAggressive, custom); got[AllocationGroupStocks] != 42 {
+		t.Errorf("a fixed profile ignores custom targets, got %v", got)
+	}
+	// The returned set is a copy: changing it leaves the profile alone.
+	TargetsFor(ProfileBalanced, nil)[AllocationGroupStocks] = 99
+	if got := ProfileTarget(ProfileBalanced, AllocationGroupStocks); got != 29 {
+		t.Errorf("balanced stocks = %v after editing a copy, want 29", got)
+	}
+}
+
+func TestValidTargets(t *testing.T) {
+	for _, profile := range FixedProfiles {
+		if !ValidTargets(TargetsFor(profile, nil)) {
+			t.Errorf("%s targets should be valid", profile)
+		}
+	}
+	all := func(stocks float64) Targets {
+		return Targets{AllocationGroupStocks: stocks, AllocationGroupFIIs: 0, AllocationGroupFixedIncome: 0,
+			AllocationGroupTreasure: 0, AllocationGroupInternational: 0, AllocationGroupCrypto: 0}
+	}
+	if !ValidTargets(all(100)) {
+		t.Error("100/0/0/0/0/0 should be valid")
+	}
+	bad := map[string]Targets{
+		"sum 99":  all(99),
+		"sum 101": all(101),
+		"over 100": func() Targets {
+			t := all(101)
+			t[AllocationGroupFIIs] = -1
+			return t
+		}(),
+		"fraction": func() Targets {
+			t := all(99.5)
+			t[AllocationGroupFIIs] = 0.5
+			return t
+		}(),
+		"missing group": func() Targets { t := all(100); delete(t, AllocationGroupCrypto); return t }(),
+		"unknown group": func() Targets { t := all(100); t["gold"] = 0; return t }(),
+		"empty":         nil,
+	}
+	for name, targets := range bad {
+		if ValidTargets(targets) {
+			t.Errorf("%s: ValidTargets = true, want false", name)
 		}
 	}
 }

@@ -13,14 +13,18 @@ import (
 
 const maxEditBody = 1 << 20
 
+const errTargets = "customTargets must give every allocation group a whole percentage from 0 to 100, adding up to 100; the custom profile needs them"
+
 // EditStore links a user to an investor profile.
 type EditStore interface {
-	UpdateUserProfile(ctx context.Context, userID string, profile portfolio.Profile) (portfolio.User, error)
+	UpdateUserProfile(ctx context.Context, userID string, profile portfolio.Profile, targets portfolio.Targets) (portfolio.User, error)
 }
 
 // UpdateRequest is the JSON payload for updating a user's investor profile.
 type UpdateRequest struct {
 	Profile portfolio.Profile `json:"profile"`
+	// CustomTargets, when present, replace the user's custom targets.
+	CustomTargets portfolio.Targets `json:"customTargets,omitempty"`
 }
 
 // UserResponse is the JSON payload containing a single user.
@@ -45,18 +49,25 @@ func (h *EditHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !portfolio.ValidProfile(update.Profile) {
-		http.Error(w, "profile must be conservative, balanced or aggressive", http.StatusBadRequest)
+		http.Error(w, "profile must be conservative, balanced, aggressive or custom", http.StatusBadRequest)
+		return
+	}
+	if update.CustomTargets != nil && !portfolio.ValidTargets(update.CustomTargets) {
+		http.Error(w, errTargets, http.StatusBadRequest)
 		return
 	}
 
 	userID := r.URL.Query().Get("user")
-	user, err := h.store.UpdateUserProfile(r.Context(), userID, update.Profile)
+	user, err := h.store.UpdateUserProfile(r.Context(), userID, update.Profile, update.CustomTargets)
 	switch {
 	case errors.Is(err, portfolio.ErrUserNotFound):
 		http.Error(w, "unknown user", http.StatusNotFound)
 		return
 	case errors.Is(err, portfolio.ErrInvalidProfile):
 		http.Error(w, "invalid profile", http.StatusBadRequest)
+		return
+	case errors.Is(err, portfolio.ErrInvalidTargets):
+		http.Error(w, errTargets, http.StatusBadRequest)
 		return
 	case err != nil:
 		log.Printf("update user profile: %v", err)

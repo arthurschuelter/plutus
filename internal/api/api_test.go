@@ -30,7 +30,7 @@ func (f fakeStore) Users(context.Context) ([]portfolio.User, error) {
 	return f.users, nil
 }
 
-func (f fakeStore) UpdateUserProfile(_ context.Context, userID string, profile portfolio.Profile) (portfolio.User, error) {
+func (f fakeStore) UpdateUserProfile(_ context.Context, userID string, profile portfolio.Profile, targets portfolio.Targets) (portfolio.User, error) {
 	if userID == "" {
 		userID = "1"
 	}
