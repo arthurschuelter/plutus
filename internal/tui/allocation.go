@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	allocationNameWidth = 15
+	allocationNameWidth = 18
 	allocationNumsWidth = 14 // "  31%    24% ▲" (was 19 with the Δ column)
 	allocationMinBar    = 6
 	allocationMaxBar    = 44

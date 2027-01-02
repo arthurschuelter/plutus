@@ -58,7 +58,7 @@ func TestAllocationRows(t *testing.T) {
 	// IVVB11 is an ETF exposed to international stocks, so it counts there;
 	// the Tesouro bond has a group of its own, apart from the CDB.
 	wantValues := []float64{120, 500, 1100, 750, 500, 500, 100}
-	wantNames := []string{"Stocks", "FIIs", "Fixed Income", "Treasure", "International", "Crypto", "Other"}
+	wantNames := []string{"Brazilian Stocks", "FIIs", "Fixed Income", "Treasure", "International", "Crypto", "Other"}
 	wantTargets := []float64{29, 20, 17, 17, 14, 3, 0}
 	for i, row := range rows {
 		if row.name != wantNames[i] {
@@ -92,7 +92,7 @@ func TestAllocationETFWithoutExposureIsOther(t *testing.T) {
 		{Symbol: "NEWX11", Class: ClassETF, Quantity: 1, TotalCost: 50},
 	}
 	rows := allocationRows(assets, nil, portfolio.TargetsFor(portfolio.ProfileBalanced, nil), i18n.New(i18n.LocaleEN))
-	if rows[0].name != "Stocks" || rows[0].value != 100 {
+	if rows[0].name != "Brazilian Stocks" || rows[0].value != 100 {
 		t.Errorf("stocks row = %+v, want BOVA11's 100", rows[0])
 	}
 	last := rows[len(rows)-1]
@@ -103,7 +103,7 @@ func TestAllocationETFWithoutExposureIsOther(t *testing.T) {
 
 func TestAllocationBarsFlagTheLargestGaps(t *testing.T) {
 	rows := []allocationRow{
-		{group: 0, name: "Stocks", share: 40, target: 29},        // 11 over: decrease
+		{group: 0, name: "Brazilian Stocks", share: 40, target: 29},        // 11 over: decrease
 		{group: 1, name: "FIIs", share: 12, target: 20},          // 8 under
 		{group: 2, name: "Fixed income", share: 5, target: 17},   // 12 under: increase
 		{group: 3, name: "Treasure", share: 18, target: 17},      // 1 over, within the gap
@@ -119,7 +119,7 @@ func TestAllocationBarsFlagTheLargestGaps(t *testing.T) {
 			if !up || down {
 				t.Errorf("the group furthest under target should carry ▲: %q", plain)
 			}
-		case "Stocks":
+		case "Brazilian Stocks":
 			if !down || up {
 				t.Errorf("the group furthest over target should carry ▼: %q", plain)
 			}

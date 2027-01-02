@@ -57,7 +57,7 @@ func TestCustomEditorStartsFromCurrentProfile(t *testing.T) {
 	if !strings.Contains(view, "Custom profile") {
 		t.Fatalf("enter on Custom without targets should open the editor:\n%s", view)
 	}
-	for _, want := range []string{"› Stocks ‹ 29% ›", "FIIs 20%", "Fixed Income 17%", "Treasure 17%", "International 14%", "Crypto 3%", "Total 100%"} {
+	for _, want := range []string{"› Brazilian Stocks ‹ 29% ›", "FIIs 20%", "Fixed Income 17%", "Treasure 17%", "International 14%", "Crypto 3%", "Total 100%"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("editor lacks %q:\n%s", want, view)
 		}
@@ -154,7 +154,7 @@ func TestCustomEditorPreviewFollowsEdits(t *testing.T) {
 	lines := strings.Split(view, "\n")
 	found := false
 	for _, line := range lines {
-		if strings.Contains(line, "Stocks") && strings.Contains(line, "█") && strings.Contains(line, "42%") {
+		if strings.Contains(line, "Brazilian Stocks") && strings.Contains(line, "█") && strings.Contains(line, "42%") {
 			found = true
 		}
 	}

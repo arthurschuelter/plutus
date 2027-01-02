@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	customNameWidth  = 15
+	customNameWidth  = 16
 	customValueWidth = 9 // "‹ 100% ›"
 )
 

@@ -172,7 +172,7 @@ func TestAddAssetNewETFSendsExposure(t *testing.T) {
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyTab}) // type: stock
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyRight})
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyRight}) // etf
-	if view := model.View(); !strings.Contains(view, "Exposure: Stocks") {
+	if view := model.View(); !strings.Contains(view, "Exposure: Brazilian Stocks") {
 		t.Fatalf("a new ETF should ask for its exposure:\n%s", view)
 	}
 	model = press(t, model, tea.KeyMsg{Type: tea.KeyTab}) // exposure

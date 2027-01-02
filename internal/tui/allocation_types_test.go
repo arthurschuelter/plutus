@@ -38,7 +38,7 @@ func TestTypeRowsGroupsByAssetType(t *testing.T) {
 	rows := typeRows(typeTestAssets(), typeTestQuotes(), i18n.New(i18n.LocaleEN))
 
 	// ETFs 3200, Stocks 3800, Fixed income 1500, Other 60; no FIIs row.
-	wantNames := []string{"Stocks", "ETFs", "Fixed income", "Other"}
+	wantNames := []string{"Brazilian Stocks", "ETFs", "Fixed income", "Other"}
 	wantValues := []float64{3800, 3200, 1500, 60}
 	wantCounts := []int{1, 2, 2, 1}
 	if len(rows) != len(wantNames) {
@@ -124,7 +124,7 @@ func TestAllocationTogglesBetweenGroupAndType(t *testing.T) {
 
 	s.Update(keyRune('t'))
 	byType := ansi.Strip(s.View())
-	for _, want := range []string{"‹ By type ›", "ETFs", "Stocks", "Fixed income", "assets", "return", "+28.00%"} {
+	for _, want := range []string{"‹ By type ›", "ETFs", "Brazilian Stocks", "Fixed income", "assets", "return", "+28.00%"} {
 		if !strings.Contains(byType, want) {
 			t.Errorf("By type view lacks %q:\n%s", want, byType)
 		}
@@ -150,7 +150,7 @@ func TestAllocationTypeFocusLine(t *testing.T) {
 	if !strings.Contains(view, "› ETFs") {
 		t.Fatalf("down should focus ETFs:\n%s", view)
 	}
-	if !strings.Contains(view, "ETFs → International R$ 2,000.00 · Stocks R$ 1,200.00") {
+	if !strings.Contains(view, "ETFs → International R$ 2,000.00 · Brazilian Stocks R$ 1,200.00") {
 		t.Errorf("a type spanning groups should spell out each group:\n%s", view)
 	}
 }
