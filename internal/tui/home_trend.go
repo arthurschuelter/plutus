@@ -133,8 +133,8 @@ func besideRight(left, right []string, width int) []string {
 }
 
 // moversLine names the best and worst holding by % gain, among holdings
-// with a quantity and a price, as Holdings computes it. It is empty when
-// fewer than two holdings qualify.
+// with a quantity and a price, as Holdings computes it. CDBs are left out.
+// It is empty when fewer than two holdings qualify.
 func moversLine(ctx *appContext) string {
 	type mover struct {
 		row stockRow
@@ -142,6 +142,9 @@ func moversLine(ctx *appContext) string {
 	}
 	var movers []mover
 	for _, row := range stockRows(ctx) {
+		if normalizeClass(row.asset.Class) == ClassCDB {
+			continue
+		}
 		if _, pct, ok := row.gain(); ok && row.asset.Quantity > 0 {
 			movers = append(movers, mover{row, pct})
 		}

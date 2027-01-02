@@ -178,6 +178,14 @@ func TestBestAndWorstRules(t *testing.T) {
 		t.Errorf("want the tie broken by name and the loss as worst:\n%s", view)
 	}
 
+	// CDBs never count, even with the best or worst return.
+	ctx.assets = append(ctx.assets,
+		Asset{Label: "CDB Top", Class: ClassCDB, Quantity: 1, TotalCost: 100, AverageCost: 300},
+		Asset{Label: "CDB Low", Class: ClassCDB, Quantity: 1, TotalCost: 100, AverageCost: 10})
+	if view := homeView(ctx); strings.Contains(view, "CDB") || !strings.Contains(view, "Best AAAA3") {
+		t.Errorf("CDBs should be left out of best/worst:\n%s", view)
+	}
+
 	// With one priced holding there is nothing to compare.
 	ctx.assets = ctx.assets[:1]
 	if view := homeView(ctx); strings.Contains(view, "Best") {

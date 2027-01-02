@@ -42,7 +42,7 @@ The home Overview panel gains a trend block on its right: a 30-day sparkline, th
 **Best and worst holding (Allocation panel)**
 
 - **R7.** The home Allocation panel shows one line, above the Next contribution line: `Melhor <asset> <% gain> · Pior <asset> <% gain>` (EN "Best … · Worst …"). Each asset name is in its group's ink and each % is green or red.
-- **R8.** Best and worst are picked by % gain among holdings with a quantity above zero and a price. Ties go to the name that sorts first.
+- **R8.** Best and worst are picked by % gain among holdings with a quantity above zero and a price, leaving out CDBs. Ties go to the name that sorts first.
 - **R9.** With fewer than two such holdings the line is left out.
 
 **Both**
