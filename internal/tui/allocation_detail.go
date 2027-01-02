@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 const (
@@ -117,7 +118,7 @@ func (s *allocationDetailScreen) View() string {
 	}
 	s.offset = clamp(s.offset, 0, max(0, len(rows)-visible))
 	return s.renderTable(rows, l.mainInner, visible) + "\n" + s.renderTotal(rows, l.mainInner) +
-		"\n\n" + s.renderFocused(rows[s.cursor])
+		"\n\n" + ansi.Truncate(s.renderFocused(rows[s.cursor]), l.mainInner, "…")
 }
 
 func (s *allocationDetailScreen) ShortHelp() []key.Binding {
@@ -192,57 +193,101 @@ func allocationAssets(assets []Asset, symbols []cache.Symbol, include func(Asset
 	return rows
 }
 
-// detailWidths returns the asset, quantity, value, share and target-share
-// column widths for a panel of the given inner width.
-func detailWidths(width int) []int {
-	fixed := allocationDetailQtyWidth + allocationDetailValueWidth + 2*allocationDetailShareWidth + 4
-	return []int{
-		max(10, width-fixed),
-		allocationDetailQtyWidth,
-		allocationDetailValueWidth,
-		allocationDetailShareWidth,
-		allocationDetailShareWidth,
-	}
+// detailCols sizes the detail table. Asset, quantity, value, % gain and
+// share always show; the even-split goal and then the R$ gain join while the
+// asset name keeps holdingsNameRoom cells.
+type detailCols struct {
+	name, gain   int
+	goal, amount bool
 }
 
-func detailCells(widths []int, values []string) string {
-	cells := make([]string, len(values))
+func detailColumns(width int) detailCols {
+	c := detailCols{gain: holdingsGainNarrow}
+	used := allocationDetailQtyWidth + allocationDetailValueWidth + c.gain + allocationDetailShareWidth + 4
+	fits := func(extra int) bool {
+		if width-used-extra < holdingsNameRoom {
+			return false
+		}
+		used += extra
+		return true
+	}
+	c.goal = fits(allocationDetailShareWidth + 1)
+	if c.amount = fits(holdingsGainWide - holdingsGainNarrow); c.amount {
+		c.gain = holdingsGainWide
+	}
+	c.name = max(10, width-used)
+	return c
+}
+
+// cells lays out asset, quantity, value, gain, share and goal, dropping the
+// goal when it does not fit. Every cell but the asset is right-aligned.
+func (c detailCols) cells(values ...string) []string {
+	widths := []int{c.name, allocationDetailQtyWidth, allocationDetailValueWidth, c.gain, allocationDetailShareWidth, allocationDetailShareWidth}
+	out := make([]string, 0, len(values))
 	for i, value := range values {
+		if i == 5 && !c.goal {
+			continue
+		}
 		value = truncate(value, widths[i])
 		if i == 0 {
-			cells[i] = fit(value, widths[i])
+			out = append(out, fit(value, widths[i]))
 		} else {
-			cells[i] = padLeft(value, widths[i])
+			out = append(out, padLeft(value, widths[i]))
 		}
 	}
-	return strings.Join(cells, " ")
+	return out
+}
+
+// gainText is the gain cell: R$ and % when wide, % alone when narrow, or a
+// dash when nothing was invested.
+func (c detailCols) gainText(tr *i18n.Translator, value, invested float64) (string, float64) {
+	if invested == 0 {
+		return "—", 0
+	}
+	gain := value - invested
+	pct := formatPct(tr, 100*gain/invested)
+	if !c.amount {
+		return pct, gain
+	}
+	return gainCells(formatSigned(tr, gain), pct, c.gain), gain
 }
 
 func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow, width, visible int) string {
 	tr := s.ctx.tr
-	widths := detailWidths(width)
-	lines := []string{faintStyle.Render(detailCells(widths, []string{
-		"  " + tr.T(i18n.StocksColumnAsset),
+	c := detailColumns(width)
+	lines := []string{faintStyle.Render(strings.Join(c.cells(
+		"  "+tr.T(i18n.StocksColumnAsset),
 		tr.T(i18n.StocksColumnQty),
 		tr.T(i18n.AllocationColumnValue),
+		tr.T(i18n.OverviewGain),
 		tr.T(i18n.AllocationColumnNow),
 		tr.T(i18n.AllocationColumnGoal),
-	}))}
+	), " "))}
 	end := min(len(rows), s.offset+visible)
 	for i := s.offset; i < end; i++ {
 		row := rows[i]
-		line := detailCells(widths, []string{
-			"  " + row.name,
+		gainText, gain := c.gainText(tr, row.value, row.invested)
+		cells := c.cells(
+			"  "+row.name,
 			tr.FormatQuantity(row.quantity),
-			"R$ " + tr.FormatNumber(row.value),
-			tr.FormatNumber(row.share) + "%",
-			tr.FormatNumber(row.targetShare) + "%",
-		})
+			"R$ "+tr.FormatNumber(row.value),
+			gainText,
+			tr.FormatNumber(row.share)+"%",
+			tr.FormatNumber(row.targetShare)+"%",
+		)
 		if i == s.cursor {
+			line := strings.Join(cells, " ")
 			lines = append(lines, focusRow("›"+line[1:], width))
 			continue
 		}
-		lines = append(lines, lipgloss.NewStyle().Foreground(classColor(row.group)).Render("▌")+textStyle.Render(line[1:]))
+		gainStyle := signedStyle(gain)
+		if row.invested == 0 {
+			gainStyle = faintStyle
+		}
+		lines = append(lines, lipgloss.NewStyle().Foreground(classColor(row.group)).Render("▌")+
+			textStyle.Render(strings.Join(cells[:3], " ")[1:]+" ")+
+			gainStyle.Render(cells[3])+
+			textStyle.Render(" "+strings.Join(cells[4:], " ")))
 	}
 	for len(lines) < visible+1 {
 		lines = append(lines, "")
@@ -251,18 +296,26 @@ func (s *allocationDetailScreen) renderTable(rows []allocationAssetRow, width, v
 }
 
 func (s *allocationDetailScreen) renderTotal(rows []allocationAssetRow, width int) string {
-	var total float64
+	tr := s.ctx.tr
+	var total, invested float64
 	for _, row := range rows {
 		total += row.value
+		invested += row.invested
 	}
-	widths := detailWidths(width)
-	return faintStyle.Render(strings.Repeat("─", width)) + "\n" + strongStyle.Render(detailCells(widths, []string{
-		"  " + s.ctx.tr.T(i18n.AllocationTotal),
+	c := detailColumns(width)
+	gainText, gain := c.gainText(tr, total, invested)
+	cells := c.cells(
+		"  "+tr.T(i18n.AllocationTotal),
 		"",
-		"R$ " + s.ctx.tr.FormatNumber(total),
-		s.ctx.tr.FormatNumber(100) + "%",
-		s.ctx.tr.FormatNumber(100) + "%",
-	}))
+		"R$ "+tr.FormatNumber(total),
+		gainText,
+		tr.FormatNumber(100)+"%",
+		tr.FormatNumber(100)+"%",
+	)
+	return faintStyle.Render(strings.Repeat("─", width)) + "\n" +
+		strongStyle.Render(strings.Join(cells[:3], " ")+" ") +
+		signedStyle(gain).Bold(true).Render(cells[3]) +
+		strongStyle.Render(" "+strings.Join(cells[4:], " "))
 }
 
 // renderFocused spells out how the focused asset's value is reached, so it

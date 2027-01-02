@@ -41,11 +41,13 @@ func TestHoldingsSorts(t *testing.T) {
 		title, next string
 		order       []string
 	}{
-		{"by name", "by total", []string{"BOVA11", "CDB Inter", "GOLD11", "IVVB11", "LCA BB", "PETR4"}},
+		{"original order", "by name", []string{"BOVA11", "IVVB11", "PETR4", "CDB Inter", "LCA BB", "GOLD11"}},
+		{"by name", "by class", []string{"BOVA11", "CDB Inter", "GOLD11", "IVVB11", "LCA BB", "PETR4"}},
+		{"by class", "by total", []string{"CDB Inter", "BOVA11", "IVVB11", "GOLD11", "LCA BB", "PETR4"}},
 		{"by total", "by gain", []string{"PETR4", "IVVB11", "BOVA11", "CDB Inter", "LCA BB", "GOLD11"}},
 		{"by gain", "by % gain", []string{"PETR4", "IVVB11", "BOVA11", "CDB Inter", "GOLD11", "LCA BB"}},
-		{"by % gain", "by name", []string{"IVVB11", "PETR4", "BOVA11", "GOLD11", "CDB Inter", "LCA BB"}},
-		{"by name", "by total", []string{"BOVA11", "CDB Inter", "GOLD11", "IVVB11", "LCA BB", "PETR4"}},
+		{"by % gain", "original order", []string{"IVVB11", "PETR4", "BOVA11", "GOLD11", "CDB Inter", "LCA BB"}},
+		{"original order", "by name", []string{"BOVA11", "IVVB11", "PETR4", "CDB Inter", "LCA BB", "GOLD11"}},
 	}
 	for i, step := range steps {
 		if i > 0 {
@@ -76,6 +78,8 @@ func TestHoldingsEditFollowsTheSort(t *testing.T) {
 	*m.ctx = *typeTestContext()
 	m.screen = screenStocks
 	stocks := m.screens[screenStocks]
+	stocks.Update(keyRune('s'))
+	stocks.Update(keyRune('s'))
 	stocks.Update(keyRune('s')) // by total: PETR4 first
 	_, cmd := stocks.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	msg, ok := cmd().(navigateMsg)

@@ -14,7 +14,9 @@ import (
 type holdingsSort int
 
 const (
-	sortByName holdingsSort = iota
+	sortOriginal holdingsSort = iota
+	sortByName
+	sortByClass
 	sortByTotal
 	sortByGain
 	sortByGainPct
@@ -22,22 +24,34 @@ const (
 )
 
 var holdingsSortLabels = [holdingsSortCount]i18n.Key{
-	i18n.HoldingsSortName, i18n.HoldingsSortTotal, i18n.HoldingsSortGain, i18n.HoldingsSortGainPct,
+	i18n.HoldingsSortOriginal, i18n.HoldingsSortName, i18n.HoldingsSortClass, i18n.HoldingsSortTotal, i18n.HoldingsSortGain, i18n.HoldingsSortGainPct,
 }
 
 func (o holdingsSort) next() holdingsSort { return (o + 1) % holdingsSortCount }
 func (o holdingsSort) label() i18n.Key    { return holdingsSortLabels[o] }
 
-// sortKey is the `s` binding; its help names the sort it switches to.
-func (s *stocksScreen) sortKey() key.Binding {
-	tr := s.ctx.tr
-	return key.NewBinding(key.WithKeys("s"), key.WithHelp("s", fmt.Sprintf(tr.T(i18n.HoldingsSortedBy), tr.T(s.sort.next().label()))))
+// describe names the sort for the title and key help: "original order",
+// or "by name", "by total" and so on.
+func (o holdingsSort) describe(tr *i18n.Translator) string {
+	if o == sortOriginal {
+		return tr.T(i18n.HoldingsSortOriginal)
+	}
+	return fmt.Sprintf(tr.T(i18n.HoldingsSortedBy), tr.T(o.label()))
 }
 
-// sortStockRows orders the table: by name A to Z, or by total, gain in R$ or
-// % gain from the largest down. Rows without that number (no price, or sold
-// out) go last, and ties fall back to the name.
+// sortKey is the `s` binding; its help names the sort it switches to.
+func (s *stocksScreen) sortKey() key.Binding {
+	return key.NewBinding(key.WithKeys("s"), key.WithHelp("s", s.sort.next().describe(s.ctx.tr)))
+}
+
+// sortStockRows orders the table: as the API lists the holdings, by name or
+// class A to Z, or by total, gain in R$ or % gain from the largest down. Rows
+// without that number (no price, or sold out) go last, and ties fall back to
+// the name.
 func sortStockRows(rows []stockRow, by holdingsSort) []stockRow {
+	if by == sortOriginal {
+		return rows
+	}
 	metric := func(r stockRow) (float64, bool) {
 		switch by {
 		case sortByTotal:
@@ -59,6 +73,11 @@ func sortStockRows(rows []stockRow, by holdingsSort) []stockRow {
 				return -1
 			}
 			return 1
+		}
+		if by == sortByClass {
+			if c := cmp.Compare(translateClass(a.asset.Class), translateClass(b.asset.Class)); c != 0 {
+				return c
+			}
 		}
 		if c := cmp.Compare(vb, va); c != 0 {
 			return c

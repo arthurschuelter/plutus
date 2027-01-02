@@ -139,6 +139,8 @@ const (
 	AssetTypeCrypto               Key = "asset_type.crypto"
 	KeysByGroup                   Key = "keys.by_group"
 	StocksColumnTotal             Key = "stocks.column.total"
+	HoldingsSortOriginal          Key = "holdings.sort.original"
+	HoldingsSortClass             Key = "holdings.sort.class"
 	HoldingsSortName              Key = "holdings.sort.name"
 	HoldingsSortTotal             Key = "holdings.sort.total"
 	HoldingsSortGain              Key = "holdings.sort.gain"
@@ -276,6 +278,8 @@ var messages = map[Locale]map[Key]string{
 		AssetTypeCrypto:               "Crypto",
 		KeysByGroup:                   "by group",
 		StocksColumnTotal:             "Total",
+		HoldingsSortOriginal:          "original order",
+		HoldingsSortClass:             "class",
 		HoldingsSortName:              "name",
 		HoldingsSortTotal:             "total",
 		HoldingsSortGain:              "gain",
@@ -411,6 +415,8 @@ var messages = map[Locale]map[Key]string{
 		AssetTypeCrypto:               "Cripto",
 		KeysByGroup:                   "por grupo",
 		StocksColumnTotal:             "Total",
+		HoldingsSortOriginal:          "ordem original",
+		HoldingsSortClass:             "classe",
 		HoldingsSortName:              "nome",
 		HoldingsSortTotal:             "total",
 		HoldingsSortGain:              "ganho",

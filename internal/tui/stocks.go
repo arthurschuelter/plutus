@@ -51,7 +51,7 @@ func (s *stocksScreen) Title() string {
 	if n := len(s.ctx.assets); n > 0 {
 		title += fmt.Sprintf(" (%d)", n)
 	}
-	return title + " · " + fmt.Sprintf(tr.T(i18n.HoldingsSortedBy), tr.T(s.sort.label()))
+	return title + " · " + s.sort.describe(tr)
 }
 
 func (s *stocksScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
