@@ -94,15 +94,25 @@ func summarize(points []historyPoint, r growthRange, today time.Time) growthSumm
 	if len(points) == 0 {
 		return growthSummary{}
 	}
-	end := points[len(points)-1]
 	var base historyPoint
 	if start, ok := r.start(today); ok {
-		var found bool
-		if base, found = pointAt(points, start); !found {
-			base = points[0]
-		}
+		base = baseAt(points, start)
 	}
+	return growthBetween(base, points[len(points)-1])
+}
 
+// baseAt is the point a window starting at start measures from: the last
+// point on or before start, or the first point when history is shorter.
+func baseAt(points []historyPoint, start time.Time) historyPoint {
+	if base, ok := pointAt(points, start); ok {
+		return base
+	}
+	return points[0]
+}
+
+// growthBetween splits the change from base to end into money added and
+// what the assets earned.
+func growthBetween(base, end historyPoint) growthSummary {
 	s := growthSummary{
 		valueChange:   end.value - base.value,
 		newInvestment: end.contributed - base.contributed,

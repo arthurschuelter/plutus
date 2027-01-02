@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"time"
+
 	"github.com/arthurschuelter/plutus/internal/api/cache"
 	"github.com/arthurschuelter/plutus/internal/i18n"
 	"github.com/arthurschuelter/plutus/internal/portfolio"
@@ -27,6 +29,10 @@ type appContext struct {
 	pending int
 	width   int
 	height  int
+	// history is the active user's daily snapshots, oldest first, for the
+	// home trend. It stays empty until a fetch succeeds.
+	history []historyPoint
+	now     func() time.Time
 }
 
 // screenModel is a self-contained Bubble Tea sub-model for a single screen.
@@ -121,6 +127,7 @@ func New(apiURL string, tr *i18n.Translator) Model {
 		pending: 2,
 		width:   80,
 		height:  24,
+		now:     time.Now,
 	}
 
 	m := Model{
@@ -210,6 +217,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.ctx.users = msg.users
 		}
 		return m, m.broadcast(msg)
+	case historyMsg:
+		// Keep the active user's history for home, then let the Growth
+		// screen handle the message as before. A failed fetch leaves home
+		// without a trend and never turns into an error there.
+		if msg.userID == m.ctx.user.ID && msg.err == nil {
+			m.ctx.history = parseHistory(msg.points)
+		}
+		return m, m.broadcast(msg)
 	case reloadMsg:
 		return m, m.reload()
 	case navigateMsg:
@@ -244,7 +259,9 @@ func (m *Model) reload() tea.Cmd {
 	if m.ctx.startup {
 		return tea.Batch(fetchUsers(m.ctx.apiURL), fetchSymbols(m.ctx.apiURL))
 	}
-	return tea.Batch(fetchAssets(m.ctx.apiURL, m.ctx.user.ID), fetchSymbols(m.ctx.apiURL))
+	// The history is not counted in pending: home shows without it.
+	return tea.Batch(fetchAssets(m.ctx.apiURL, m.ctx.user.ID), fetchSymbols(m.ctx.apiURL),
+		fetchHistory(m.ctx.apiURL, m.ctx.user.ID))
 }
 
 // navigate switches to the target screen, handing the optional selection to

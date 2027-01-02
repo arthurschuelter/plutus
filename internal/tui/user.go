@@ -72,12 +72,14 @@ func (s *userScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 				s.ctx.user = item.user
 				s.ctx.profile = portfolio.NormalizeProfile(item.user.Profile)
 				s.ctx.assets = nil
+				s.ctx.history = nil
 				s.ctx.loading = true
 				s.ctx.err = nil
 				s.ctx.pending = 1
 				s.ctx.startup = false
 				return s, tea.Batch(
 					fetchAssets(s.ctx.apiURL, item.user.ID),
+					fetchHistory(s.ctx.apiURL, item.user.ID),
 					navigateTo(screenMainMenu),
 				)
 			}

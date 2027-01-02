@@ -88,6 +88,15 @@ const (
 	OverviewInvested              Key = "overview.invested"
 	OverviewGain                  Key = "overview.gain"
 	OverviewNext                  Key = "overview.next"
+	HomeTrendDays                 Key = "home.trend_days"
+	HomeTrendDaysShort            Key = "home.trend_days_short"
+	HomeTrendLast30               Key = "home.trend_last30"
+	HomeSinceYesterday            Key = "home.since_yesterday"
+	HomeOneDayShort               Key = "home.one_day_short"
+	HomeSinceDate                 Key = "home.since_date"
+	HomeDateLayout                Key = "home.date_layout"
+	HomeBest                      Key = "home.best"
+	HomeWorst                     Key = "home.worst"
 	AddAssetName                  Key = "add_asset.name"
 	AddAssetSymbol                Key = "add_asset.symbol"
 	AddAssetQuantity              Key = "add_asset.quantity"
@@ -227,6 +236,15 @@ var messages = map[Locale]map[Key]string{
 		OverviewInvested:              "Invested",
 		OverviewGain:                  "Gain",
 		OverviewNext:                  "Next contribution",
+		HomeTrendDays:                 "30 days",
+		HomeTrendDaysShort:            "30d",
+		HomeTrendLast30:               "last 30 days",
+		HomeSinceYesterday:            "since yesterday",
+		HomeOneDayShort:               "1d",
+		HomeSinceDate:                 "since %s",
+		HomeDateLayout:                "01/02",
+		HomeBest:                      "Best",
+		HomeWorst:                     "Worst",
 		AddAssetName:                  "Add asset",
 		AddAssetSymbol:                "Asset",
 		AddAssetQuantity:              "Quantity",
@@ -364,6 +382,15 @@ var messages = map[Locale]map[Key]string{
 		OverviewInvested:              "Investido",
 		OverviewGain:                  "Resultado",
 		OverviewNext:                  "Próximo aporte",
+		HomeTrendDays:                 "30 dias",
+		HomeTrendDaysShort:            "30d",
+		HomeTrendLast30:               "últimos 30 dias",
+		HomeSinceYesterday:            "desde ontem",
+		HomeOneDayShort:               "1d",
+		HomeSinceDate:                 "desde %s",
+		HomeDateLayout:                "02/01",
+		HomeBest:                      "Melhor",
+		HomeWorst:                     "Pior",
 		AddAssetName:                  "Adicionar ativo",
 		AddAssetSymbol:                "Ativo",
 		AddAssetQuantity:              "Quantidade",

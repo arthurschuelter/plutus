@@ -137,13 +137,13 @@ func (s *mainMenuScreen) sidebar(l layout, current screenID) string {
 // allocation panel.
 func (s *mainMenuScreen) frame(l layout) string {
 	const summaryHeight = 5
-	summary := panel(s.Title(), s.summaryBody(), l.main, summaryHeight, false)
+	summary := panel(s.Title(), s.summaryBody(l.mainInner), l.main, summaryHeight, false)
 	allocTitle := s.ctx.tr.T(i18n.AllocationName) + " · " + profileLabel(s.ctx.tr, s.ctx.profile)
 	alloc := panel(allocTitle, s.allocationBody(l.mainInner, l.body-summaryHeight-2), l.main, l.body-summaryHeight, false)
 	return summary + "\n" + alloc
 }
 
-func (s *mainMenuScreen) summaryBody() string {
+func (s *mainMenuScreen) summaryBody(width int) string {
 	tr := s.ctx.tr
 	if line, ok := statusLine(s.ctx); ok {
 		return line
@@ -153,11 +153,13 @@ func (s *mainMenuScreen) summaryBody() string {
 	gain := totals.value - totals.invested
 	gainText := signedStyle(gain).Render(fmt.Sprintf("%sR$ %s  %s",
 		arrow(gain), tr.FormatNumber(math.Abs(gain)), formatPct(tr, totals.returnPct())))
-	return strings.Join([]string{
+	numbers := []string{
 		label(i18n.OverviewTotal) + strongStyle.Render("R$ "+tr.FormatNumber(totals.value)),
 		label(i18n.OverviewInvested) + textStyle.Render("R$ "+tr.FormatNumber(totals.invested)),
 		label(i18n.OverviewGain) + gainText,
-	}, "\n")
+	}
+	trend := trendLines(s.ctx, width-widest(numbers)-trendGap)
+	return strings.Join(besideRight(numbers, trend, width), "\n")
 }
 
 func (s *mainMenuScreen) allocationBody(width, height int) string {
@@ -168,12 +170,16 @@ func (s *mainMenuScreen) allocationBody(width, height int) string {
 		return mutedStyle.Render(s.ctx.tr.T(i18n.AllocationEmpty))
 	}
 	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, s.ctx.tr)
+	footer := []string{nextContributionLine(rows, s.ctx.tr)}
+	if movers := moversLine(s.ctx); movers != "" {
+		footer = []string{movers, "", footer[0]}
+	}
 	bars := renderAllocationBars(rows, width, -1, false)
-	if height-len(bars)-3 > len(rows) {
+	if height-len(bars)-2-len(footer) > len(rows) {
 		bars = spreadRows(bars)
 	}
 	lines := append([]string{allocationHeader(s.ctx.tr, width)}, bars...)
-	return pinBottom(lines, height, nextContributionLine(rows, s.ctx.tr))
+	return pinBottom(lines, height, footer...)
 }
 
 // spreadRows puts a blank line between bars when there is room.

@@ -119,3 +119,27 @@ func renderGrowthChart(values, contributed []float64, width, height int) []strin
 	}
 	return lines
 }
+
+// sparkline draws values as a one-row braille line, width cells wide, with
+// values sampled at 2*width points.
+func sparkline(values []float64, width int) string {
+	lo, hi := chartScale(values)
+	grid := plotSeries(values, lo, hi, width*2, 4)
+	var line strings.Builder
+	for col := range width {
+		var bits rune
+		for dx := range 2 {
+			for dy := range 4 {
+				if grid[dy][col*2+dx] {
+					bits |= brailleBits[dx][dy]
+				}
+			}
+		}
+		if bits == 0 {
+			line.WriteRune(' ')
+			continue
+		}
+		line.WriteRune(0x2800 | bits)
+	}
+	return line.String()
+}

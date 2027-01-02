@@ -34,10 +34,11 @@ func TestGrowthScreenSummary(t *testing.T) {
 	if view := model.View(); !strings.Contains(view, "Growth") {
 		t.Fatalf("sidebar missing Growth:\n%s", view)
 	}
+	before := len(stub.historyUsers) // home already fetched it for the trend
 	model = openGrowth(t, model)
 
-	if len(stub.historyUsers) != 1 || stub.historyUsers[0] != "arthur" {
-		t.Fatalf("history requests = %v, want [arthur]", stub.historyUsers)
+	if len(stub.historyUsers) != before+1 || stub.historyUsers[len(stub.historyUsers)-1] != "arthur" {
+		t.Fatalf("opening Growth should fetch arthur's history once more, requests = %v", stub.historyUsers)
 	}
 	view := model.View()
 	for _, want := range []string{"Change in value", "R$ +11,500.00", "New investment", "R$ +10,000.00", "Asset growth", "R$ +1,500.00", "+15.00%", "2026-11-30", "2026-12-30"} {
