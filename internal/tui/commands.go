@@ -88,9 +88,14 @@ func updateAsset(baseURL, userID string, update portfolio.AssetUpdate) tea.Cmd {
 	}
 }
 
-func updateProfile(baseURL, userID string, profile portfolio.Profile) tea.Cmd {
+// updateProfile switches the user's profile. Non-nil targets also replace the
+// user's custom targets.
+func updateProfile(baseURL, userID string, profile portfolio.Profile, targets portfolio.Targets) tea.Cmd {
 	return func() tea.Msg {
-		body, err := json.Marshal(map[string]portfolio.Profile{"profile": profile})
+		body, err := json.Marshal(struct {
+			Profile       portfolio.Profile `json:"profile"`
+			CustomTargets portfolio.Targets `json:"customTargets,omitempty"`
+		}{profile, targets})
 		if err != nil {
 			return profileUpdatedMsg{err: fmt.Errorf("encode profile: %w", err)}
 		}

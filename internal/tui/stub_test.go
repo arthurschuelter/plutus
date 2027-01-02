@@ -20,6 +20,7 @@ type apiStub struct {
 	updates           []portfolio.AssetUpdate
 	profileUpdates    []profileUpdate
 	profiles          map[string]portfolio.Profile
+	customTargets     map[string]portfolio.Targets
 	failProfileUpdate bool
 	holdings          []portfolio.Asset
 	prices            map[string]float64
@@ -39,6 +40,7 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 			{Symbol: "HGLG11", Label: "HGLG11", Quantity: 5, TotalCost: 500, AverageCost: 100, Class: portfolio.ClassFII},
 			{Symbol: "CDB Demo", Label: "CDB Demo", Quantity: 1, TotalCost: 1000, AverageCost: 1000, Class: portfolio.ClassFix},
 		},
+		customTargets: map[string]portfolio.Targets{},
 		profiles: map[string]portfolio.Profile{
 			"arthur": portfolio.ProfileBalanced,
 			"luiza":  portfolio.ProfileAggressive,
@@ -49,8 +51,8 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 	mux.HandleFunc("GET /users", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(usersResponse{Users: []portfolio.User{
-			{ID: "arthur", Name: "Arthur", Profile: stub.profiles["arthur"]},
-			{ID: "luiza", Name: "Luiza", Profile: stub.profiles["luiza"]},
+			{ID: "arthur", Name: "Arthur", Profile: stub.profiles["arthur"], CustomTargets: stub.customTargets["arthur"]},
+			{ID: "luiza", Name: "Luiza", Profile: stub.profiles["luiza"], CustomTargets: stub.customTargets["luiza"]},
 		}})
 	})
 	mux.HandleFunc("PATCH /users", func(w http.ResponseWriter, r *http.Request) {
@@ -59,14 +61,22 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 			return
 		}
 		var update struct {
-			Profile portfolio.Profile `json:"profile"`
+			Profile       portfolio.Profile `json:"profile"`
+			CustomTargets portfolio.Targets `json:"customTargets"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&update); err != nil {
 			http.Error(w, "invalid body", http.StatusBadRequest)
 			return
 		}
 		userID := r.URL.Query().Get("user")
-		stub.profileUpdates = append(stub.profileUpdates, profileUpdate{userID: userID, profile: update.Profile})
+		stub.profileUpdates = append(stub.profileUpdates, profileUpdate{userID: userID, profile: update.Profile, targets: update.CustomTargets})
+		if update.CustomTargets != nil {
+			stub.customTargets[userID] = update.CustomTargets
+		}
+		if update.Profile == portfolio.ProfileCustom && stub.customTargets[userID] == nil {
+			http.Error(w, "custom needs targets", http.StatusBadRequest)
+			return
+		}
 		stub.profiles[userID] = update.Profile
 		name := "Arthur"
 		if userID == "luiza" {
@@ -74,7 +84,7 @@ func newAPIStub(t *testing.T) (*httptest.Server, *apiStub) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(userResponse{User: portfolio.User{
-			ID: userID, Name: name, Profile: update.Profile,
+			ID: userID, Name: name, Profile: update.Profile, CustomTargets: stub.customTargets[userID],
 		}})
 	})
 	mux.HandleFunc("GET /assets", func(w http.ResponseWriter, r *http.Request) {

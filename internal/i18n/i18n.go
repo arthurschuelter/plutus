@@ -43,6 +43,15 @@ const (
 	MainMenuUser                  Key = "main_menu.user"
 	ProfileConservative           Key = "profile.conservative"
 	ProfileBalanced               Key = "profile.balanced"
+	ProfileCustom                 Key = "profile.custom"
+	CustomTitle                   Key = "custom.title"
+	CustomGroup                   Key = "custom.group"
+	CustomTotal                   Key = "custom.total"
+	CustomOver                    Key = "custom.over"
+	CustomMissing                 Key = "custom.missing"
+	CustomAdjust                  Key = "custom.adjust"
+	CustomSave                    Key = "custom.save"
+	CustomEdit                    Key = "custom.edit"
 	ProfileAggressive             Key = "profile.aggressive"
 	MainMenuProfile               Key = "main_menu.profile"
 	AllocationDetailSubtitle      Key = "allocation.detail.subtitle"
@@ -191,6 +200,15 @@ var messages = map[Locale]map[Key]string{
 		MainMenuUser:                  "Switch user",
 		ProfileConservative:           "Conservative",
 		ProfileBalanced:               "Balanced",
+		ProfileCustom:                 "Custom",
+		CustomTitle:                   "Custom profile",
+		CustomGroup:                   "Group",
+		CustomTotal:                   "Total",
+		CustomOver:                    "%d%% over",
+		CustomMissing:                 "%d%% missing",
+		CustomAdjust:                  "±1",
+		CustomSave:                    "save",
+		CustomEdit:                    "edit targets",
 		ProfileAggressive:             "Aggressive",
 		MainMenuProfile:               "Switch profile",
 		AllocationDetailSubtitle:      "Assets in group",
@@ -337,6 +355,15 @@ var messages = map[Locale]map[Key]string{
 		MainMenuUser:                  "Trocar usuário",
 		ProfileConservative:           "Conservador",
 		ProfileBalanced:               "Moderado",
+		ProfileCustom:                 "Personalizado",
+		CustomTitle:                   "Perfil personalizado",
+		CustomGroup:                   "Grupo",
+		CustomTotal:                   "Total",
+		CustomOver:                    "%d%% acima",
+		CustomMissing:                 "faltam %d%%",
+		CustomAdjust:                  "±1",
+		CustomSave:                    "salvar",
+		CustomEdit:                    "editar metas",
 		ProfileAggressive:             "Arrojado",
 		MainMenuProfile:               "Trocar perfil",
 		AllocationDetailSubtitle:      "Ativos do grupo",

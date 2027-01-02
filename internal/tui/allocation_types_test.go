@@ -93,7 +93,7 @@ func TestTypeRowsTotalMatchesGroupTotal(t *testing.T) {
 	for _, row := range typeRows(assets, quotes, tr) {
 		byType += row.value
 	}
-	for _, row := range allocationRows(assets, quotes, portfolio.ProfileBalanced, tr) {
+	for _, row := range allocationRows(assets, quotes, portfolio.TargetsFor(portfolio.ProfileBalanced, nil), tr) {
 		byGroup += row.value
 	}
 	if math.Abs(byType-byGroup) > 0.001 {

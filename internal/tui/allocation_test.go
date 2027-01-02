@@ -49,7 +49,7 @@ func TestAllocationRows(t *testing.T) {
 		{Name: "PETR4", Price: 12}, // 120
 	}
 	tr := i18n.New(i18n.LocaleEN)
-	rows := allocationRows(assets, symbols, portfolio.ProfileBalanced, tr)
+	rows := allocationRows(assets, symbols, portfolio.TargetsFor(portfolio.ProfileBalanced, nil), tr)
 
 	if len(rows) != 7 {
 		t.Fatalf("got %d rows, want 7", len(rows))
@@ -91,7 +91,7 @@ func TestAllocationETFWithoutExposureIsOther(t *testing.T) {
 		{Symbol: "BOVA11", Class: ClassETF, Exposure: portfolio.AllocationGroupStocks, Quantity: 1, TotalCost: 100},
 		{Symbol: "NEWX11", Class: ClassETF, Quantity: 1, TotalCost: 50},
 	}
-	rows := allocationRows(assets, nil, portfolio.ProfileBalanced, i18n.New(i18n.LocaleEN))
+	rows := allocationRows(assets, nil, portfolio.TargetsFor(portfolio.ProfileBalanced, nil), i18n.New(i18n.LocaleEN))
 	if rows[0].name != "Stocks" || rows[0].value != 100 {
 		t.Errorf("stocks row = %+v, want BOVA11's 100", rows[0])
 	}

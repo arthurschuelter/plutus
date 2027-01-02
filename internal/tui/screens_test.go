@@ -12,6 +12,7 @@ import (
 type profileUpdate struct {
 	userID  string
 	profile portfolio.Profile
+	targets portfolio.Targets
 }
 
 func newTestModel(t *testing.T) (tea.Model, *apiStub) {

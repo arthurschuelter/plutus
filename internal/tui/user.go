@@ -71,6 +71,7 @@ func (s *userScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 			if item, ok := s.list.SelectedItem().(userOption); ok {
 				s.ctx.user = item.user
 				s.ctx.profile = portfolio.NormalizeProfile(item.user.Profile)
+				s.ctx.custom = item.user.CustomTargets
 				s.ctx.assets = nil
 				s.ctx.history = nil
 				s.ctx.loading = true

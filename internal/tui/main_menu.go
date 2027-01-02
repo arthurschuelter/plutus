@@ -38,6 +38,8 @@ func sectionOf(screen screenID) screenID {
 		return screenStocks
 	case screenAllocationDetail:
 		return screenAllocation
+	case screenCustomProfile:
+		return screenProfile
 	default:
 		return screen
 	}
@@ -169,7 +171,7 @@ func (s *mainMenuScreen) allocationBody(width, height int) string {
 	if len(s.ctx.assets) == 0 {
 		return mutedStyle.Render(s.ctx.tr.T(i18n.AllocationEmpty))
 	}
-	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, s.ctx.tr)
+	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.targets(), s.ctx.tr)
 	footer := []string{nextContributionLine(rows, s.ctx.tr)}
 	if movers := moversLine(s.ctx); movers != "" {
 		footer = []string{movers, "", footer[0]}

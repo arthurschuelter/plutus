@@ -18,6 +18,7 @@ const (
 	screenAllocationDetail
 	screenGrowth
 	screenAddAsset
+	screenCustomProfile
 )
 
 var screenOrder = []screenID{
@@ -30,6 +31,7 @@ var screenOrder = []screenID{
 	screenAllocationDetail,
 	screenGrowth,
 	screenAddAsset,
+	screenCustomProfile,
 }
 
 type navigateMsg struct {

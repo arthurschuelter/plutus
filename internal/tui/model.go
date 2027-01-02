@@ -23,6 +23,9 @@ type appContext struct {
 	assets  []Asset
 	symbols []cache.Symbol
 	profile portfolio.Profile
+	// custom is the user's own targets, used when profile is custom and
+	// kept while another profile is active.
+	custom  portfolio.Targets
 	startup bool
 	loading bool
 	err     error
@@ -33,6 +36,18 @@ type appContext struct {
 	// home trend. It stays empty until a fetch succeeds.
 	history []historyPoint
 	now     func() time.Time
+}
+
+// targets are the active profile's allocation targets.
+func (c *appContext) targets() portfolio.Targets { return c.targetsFor(c.profile) }
+
+// targetsFor are a profile's targets for this user. Before the user has saved
+// custom targets, the custom profile previews the active profile's.
+func (c *appContext) targetsFor(profile portfolio.Profile) portfolio.Targets {
+	if profile == portfolio.ProfileCustom && len(c.custom) == 0 {
+		return portfolio.TargetsFor(c.profile, nil)
+	}
+	return portfolio.TargetsFor(profile, c.custom)
 }
 
 // screenModel is a self-contained Bubble Tea sub-model for a single screen.
@@ -144,6 +159,7 @@ func New(apiURL string, tr *i18n.Translator) Model {
 			screenAllocationDetail: newAllocationDetailScreen(ctx),
 			screenGrowth:           newGrowthScreen(ctx),
 			screenAddAsset:         newAddAssetScreen(ctx),
+			screenCustomProfile:    newCustomProfileScreen(ctx),
 		},
 	}
 	m.help.Width = ctx.width
@@ -203,6 +219,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			msg.user.Profile = profile
 			m.ctx.user = msg.user
 			m.ctx.profile = profile
+			m.ctx.custom = msg.user.CustomTargets
 			for i := range m.ctx.users {
 				if m.ctx.users[i].ID == msg.user.ID {
 					m.ctx.users[i] = msg.user

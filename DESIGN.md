@@ -167,6 +167,9 @@ The allocation detail (`enter` on a group or type) lists its assets with quantit
 ### Growth chart
 The Growth screen opens with a range bar (`1M 6M 1Y All`; the selected range gets the focused-row treatment, others muted) and a legend on the right. Below it, three summary lines: change in value (bold), new investment (text) and asset growth (green or red with `▲/▼` and a percentage). The chart fills the remaining rows. It plots two braille line series on a shared scale: value in magenta, money invested in muted. Where both fall in one cell, magenta wins. The faint scale on the left shows the top and bottom amounts without decimals, and the faint date axis underneath shows the first and last dates as `YYYY-MM-DD`. Days without a snapshot carry the previous value forward, so gaps read as flat steps. With one snapshot the chart is replaced by a muted note, and with none by the empty-state line.
 
+### Custom profile editor
+The profile picker lists Conservative, Balanced, Aggressive and Custom; `e` on Custom opens the editor, and so does `enter` before the user has saved custom targets (afterwards `enter` switches to them). The editor lists the six groups with a whole-number target each: the focused row gets the cursor-row treatment with the value in chevrons (`‹ 35% ›`), the others are text. `↑/↓` moves, `←/→` changes the target by 1, digits replace it (backspace drops one) and values stay between 0 and 100. A total row follows: bold at exactly 100%, red with "6% over" / "6% missing" otherwise, and `enter` saves only at 100%. Under a faint rule, the allocation bars preview the portfolio against the targets being edited, with Next contribution pinned to the bottom. `esc` discards the edits. An API error shows in red under the total and keeps them.
+
 ### Edit form
 Asset name bold with class muted, then fields as `label: value`; the focused field's label is magenta bold with `›`, others muted. The cursor is static (no blink).
 

@@ -77,7 +77,7 @@ func (s *allocationScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 		return s, nil
 	}
 
-	groups := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, s.ctx.tr)
+	groups := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.targets(), s.ctx.tr)
 	var types []typeRow
 	cursor, count := &s.cursor, len(groups)
 	if s.mode == modeByType {
@@ -130,7 +130,7 @@ func (s *allocationScreen) View() string {
 		return s.viewByType(l)
 	}
 	tr := s.ctx.tr
-	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.profile, tr)
+	rows := allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.targets(), tr)
 	cursor := clamp(s.cursor, 0, len(rows)-1)
 
 	lines := []string{modeLine(tr, modeByGroup, l.mainInner), allocationHeader(tr, l.mainInner)}
@@ -211,7 +211,8 @@ func portfolioTotals(assets []Asset, symbols []cache.Symbol) totals {
 	return t
 }
 
-func allocationRows(assets []Asset, symbols []cache.Symbol, profile portfolio.Profile, tr *i18n.Translator) []allocationRow {
+// allocationRows measures the portfolio by group against targets.
+func allocationRows(assets []Asset, symbols []cache.Symbol, targets portfolio.Targets, tr *i18n.Translator) []allocationRow {
 	quotes := quoteIndex(symbols)
 
 	values := make([]float64, len(allocationGroups)+1)
@@ -233,7 +234,7 @@ func allocationRows(assets []Asset, symbols []cache.Symbol, profile portfolio.Pr
 		row := newAllocationRow(tr.T(group.key), values[i], total)
 		row.group = i
 		row.count = counts[i]
-		row.target = portfolio.ProfileTarget(profile, group.targetKey)
+		row.target = targets[group.targetKey]
 		rows = append(rows, row)
 	}
 	if other := values[len(allocationGroups)]; other != 0 {

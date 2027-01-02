@@ -27,6 +27,8 @@ func profileKey(profile portfolio.Profile) i18n.Key {
 		return i18n.ProfileConservative
 	case portfolio.ProfileAggressive:
 		return i18n.ProfileAggressive
+	case portfolio.ProfileCustom:
+		return i18n.ProfileCustom
 	default:
 		return i18n.ProfileBalanced
 	}
@@ -40,6 +42,7 @@ type profileScreen struct {
 	ctx    *appContext
 	list   list.Model
 	keys   bindings
+	edit   key.Binding
 	saving bool
 	err    error
 }
@@ -49,6 +52,7 @@ func newProfileScreen(ctx *appContext) *profileScreen {
 		ctx:  ctx,
 		list: buildProfileMenu(ctx, frameLayout(ctx).mainInner, len(portfolio.Profiles)),
 		keys: newBindings(ctx.tr),
+		edit: key.NewBinding(key.WithKeys("e"), key.WithHelp("e", ctx.tr.T(i18n.CustomEdit))),
 	}
 	screen.setProfile(ctx.profile)
 	return screen
@@ -71,6 +75,9 @@ func (s *profileScreen) setProfile(profile portfolio.Profile) {
 func (s *profileScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 	switch msg := msg.(type) {
 	case profileUpdatedMsg:
+		if !s.saving {
+			return s, nil // the custom profile editor saved it
+		}
 		s.saving = false
 		if msg.err != nil {
 			s.err = msg.err
@@ -86,6 +93,8 @@ func (s *profileScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 			return s, tea.Quit
 		case key.Matches(msg, s.keys.Back):
 			return s, navigateTo(screenMainMenu)
+		case key.Matches(msg, s.edit) && s.onCustom():
+			return s, navigateTo(screenCustomProfile)
 		case key.Matches(msg, s.keys.Select):
 			if s.saving {
 				return s, nil
@@ -94,9 +103,13 @@ func (s *profileScreen) Update(msg tea.Msg) (screenModel, tea.Cmd) {
 				if item.profile == portfolio.NormalizeProfile(s.ctx.profile) {
 					return s, navigateTo(screenMainMenu)
 				}
+				// Custom has nothing to switch to until its targets exist.
+				if item.profile == portfolio.ProfileCustom && len(s.ctx.custom) == 0 {
+					return s, navigateTo(screenCustomProfile)
+				}
 				s.saving = true
 				s.err = nil
-				return s, updateProfile(s.ctx.apiURL, s.ctx.user.ID, item.profile)
+				return s, updateProfile(s.ctx.apiURL, s.ctx.user.ID, item.profile, nil)
 			}
 			return s, nil
 		}
@@ -139,10 +152,18 @@ func (s *profileScreen) previewRows() ([]allocationRow, bool) {
 	if !ok || len(s.ctx.assets) == 0 || s.ctx.loading {
 		return nil, false
 	}
-	return allocationRows(s.ctx.assets, s.ctx.symbols, item.profile, s.ctx.tr), true
+	return allocationRows(s.ctx.assets, s.ctx.symbols, s.ctx.targetsFor(item.profile), s.ctx.tr), true
+}
+
+func (s *profileScreen) onCustom() bool {
+	item, ok := s.list.SelectedItem().(profileOption)
+	return ok && item.profile == portfolio.ProfileCustom
 }
 
 func (s *profileScreen) ShortHelp() []key.Binding {
+	if s.onCustom() {
+		return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Select, s.edit, s.keys.Back, s.keys.Quit}
+	}
 	return []key.Binding{s.keys.Up, s.keys.Down, s.keys.Select, s.keys.Back, s.keys.Quit}
 }
 
